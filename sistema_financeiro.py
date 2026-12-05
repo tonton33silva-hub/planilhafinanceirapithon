@@ -123,7 +123,11 @@ if up and st.button("📥 Importar aba Lançamentos"):
     )
     st.rerun()
 
-
+if st.button("🗑 Zerar Banco de Dados"):
+    with con() as c:
+        c.execute("DELETE FROM lanc")
+    st.success("Todos os lançamentos foram apagados.")
+    st.rerun()
 
 f = df.copy()
 if len(f):
