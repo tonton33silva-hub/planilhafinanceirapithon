@@ -97,7 +97,9 @@ with st.sidebar:
         x = x[list(m)].rename(columns=m).dropna(subset=["descricao"])
         for col in ["data","vencimento","pagamento"]:
             x[col] = pd.to_datetime(x[col], errors="coerce").dt.strftime("%Y-%m-%d")
-        with con() as c: x.to_sql("lanc", c, if_exists="append", index=False)
+        with con() as c:
+    c.execute("DELETE FROM lanc")
+    x.to_sql("lanc", c, if_exists="append", index=False)
         st.success(f"{len(x)} lançamentos importados."); st.rerun()
 
 f = df.copy()
