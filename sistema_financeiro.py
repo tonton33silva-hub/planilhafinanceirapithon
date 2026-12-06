@@ -616,53 +616,42 @@ with abas[2]:
         use_container_width=True,
         hide_index=True,
     )
-
-    if len(df):
+if len(df):
         st.markdown("### ✏️ Alterar lançamento")
-
         ids = df["id"].tolist()
 
-        
-st.markdown("### 🗑 Excluir lançamento")
+        lancamento_id = st.selectbox(
+            "Selecione o lançamento para editar",
+            ids,
+            key="editar_lancamento_id",
+        )
 
-lancamento_excluir_id = st.selectbox(
-    "Selecione o lançamento para excluir",
-    df["id"].tolist(),
-    format_func=lambda i: (
-        f"#{i} - {df.set_index('id').loc[i, 'descricao']} "
-        f"({brl(df.set_index('id').loc[i, 'total'])})"
-    ),
-    key="selecionar_lancamento_excluir",
-)
+        st.markdown("### 🗑 Excluir lançamento")
+        lancamento_excluir_id = st.selectbox(
+            "Selecione o lançamento para excluir",
+            ids,
+            key="selecionar_lancamento_excluir",
+        )
 
-confirmar_exclusao = st.checkbox(
-    "Confirmo que quero excluir este lançamento",
-    key="confirmar_exclusao_lancamento",
-)
+        confirmar_exclusao = st.checkbox(
+            "Confirmo que quero excluir este lançamento",
+            key="confirmar_exclusao_lancamento",
+        )
 
-if st.button("🗑 Excluir lançamento", key="botao_excluir_lancamento"):
-    if confirmar_exclusao:
-        with con() as c:
-            c.execute(
-                "DELETE FROM lanc WHERE id=?",
-                (int(lancamento_excluir_id),),
-            )
-        st.rerun()
-    else:
-        st.warning("Marque a confirmação antes de excluir.")
+        if st.button("🗑 Excluir lançamento", key="botao_excluir_lancamento"):
+            if confirmar_exclusao:
+                with con() as c:
+                    c.execute(
+                        "DELETE FROM lanc WHERE id=?",
+                        (int(lancamento_excluir_id),),
+                    )
+                st.rerun()
+            else:
+                st.warning("Marque a confirmação antes de excluir.")
 
-     if len(df):
-    lancamento_id = st.selectbox(
-        "Selecione o lançamento",
-        df["id"].tolist(),
-        key="editar_lancamento_id",
-    )
-    registro = df.set_index("id").loc[lancamento_id]
-else:
-    st.info("Não há lançamentos cadastrados.")
-    st.stop()          
-               
         registro = df.set_index("id").loc[lancamento_id]
+
+           
 
         with st.form("form_editar_lancamento"):
             col1, col2, col3 = st.columns(3)
@@ -858,8 +847,9 @@ else:
                     )
 
                 st.success("Lançamento alterado com sucesso!")
-                st.rerun()
-
+st.rerun()
+else:
+        st.info("Não há lançamentos cadastrados para editar ou excluir.")
 with abas[3]:
     st.subheader("Cartão Nubank")
     cart = df[(df.forma=="Cartão Nubank")] if len(df) else df
