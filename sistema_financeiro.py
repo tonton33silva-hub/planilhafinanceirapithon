@@ -309,13 +309,17 @@ with abas[0]:
 
 with abas[1]:
     st.subheader("Novo lançamento")
-        a, b, c3 = st.columns(3)
-        d = a.date_input("Data do lançamento", date.today())
-        desc = b.text_input("Descrição *")
-        nat = c3.selectbox("Natureza *", ["Despesa","Receita"])
-        cat2 = a.selectbox("Categoria *", CATEGORIAS)
-        val = st.number_input("Valor (R$) *", min_value=0.0, step=0.01))
-  if nat == "Despesa":
+    a, b, c3 = st.columns(3)
+    d = a.date_input("Data do lançamento", date.today())
+    desc = b.text_input("Descrição *")
+    nat = c3.selectbox("Natureza *", ["Despesa", "Receita"])
+    cat2 = a.selectbox("Categoria *", CATEGORIAS)
+    val = st.number_input("Valor (R$) *", min_value=0.0, step=0.01)
+
+    if nat == "Despesa":
+        # Mantenha aqui o código do orçamento,
+        # com mais 4 espaços de indentação.
+
             with con() as c:
                 linha = c.execute(
                     """SELECT valor FROM orcamento_categoria
