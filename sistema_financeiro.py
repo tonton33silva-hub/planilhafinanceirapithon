@@ -14,7 +14,24 @@ DB = "financeiro.db"
 JUROS_MES = 0.025  # 2,5% ao mês (aba Cadastros)
 LIMITE_CARTAO = 9501.0
 st.set_page_config(page_title="Sistema Financeiro", page_icon="💠", layout="wide")
-
+if st.session_state.pop("_limpar_form_novo", False):
+    valores_iniciais = {
+        "novo_data": date.today(),
+        "novo_desc": "",
+        "novo_natureza": "Despesa",
+        "novo_categoria": CATEGORIAS[0],
+        "novo_valor": 0.0,
+        "novo_forma": FORMAS[0],
+        "novo_parcelas": 1,
+        "novo_vencimento": date.today(),
+        "novo_pago": False,
+        "novo_data_pagamento": date.today(),
+        "novo_tipo": TIPOS[0],
+        "novo_classe": CLASSES[0],
+        "novo_conta": "—",
+    }
+    for chave, valor in valores_iniciais.items():
+        st.session_state[chave] = valor
 st.markdown("""
 <style>
 .stApp {
@@ -422,11 +439,17 @@ with abas[1]:
     st.subheader("Novo lançamento")
     a, b, c3 = st.columns(3)
 
-    d = a.date_input("Data do lançamento", date.today())
-    desc = b.text_input("Descrição *")
-    nat = c3.selectbox("Natureza *", ["Despesa", "Receita"])
-    cat2 = a.selectbox("Categoria *", CATEGORIAS)
-    val = st.number_input("Valor (R$) *", min_value=0.0, step=0.01, format="%.2f")
+    d = a.date_input("Data do lançamento", date.today(), key="novo_data")
+desc = b.text_input("Descrição *", key="novo_desc")
+nat = c3.selectbox("Natureza *", ["Despesa", "Receita"], key="novo_natureza")
+cat2 = a.selectbox("Categoria *", CATEGORIAS, key="novo_categoria")
+val = st.number_input(
+    "Valor (R$) *",
+    min_value=0.0,
+    step=0.01,
+    format="%.2f",
+    key="novo_valor",
+)
            
     if nat == "Despesa":
         with con() as c:
@@ -605,7 +628,34 @@ with abas[2]:
             ),
             key="editar_lancamento_id",
         )
+st.markdown("### 🗑 Excluir lançamento")
 
+lancamento_excluir_id = st.selectbox(
+    "Selecione o lançamento para excluir",
+    df["id"].tolist(),
+    format_func=lambda i: (
+        f"#{i} - {df.set_index('id').loc[i, 'descricao']} "
+        f"({brl(df.set_index('id').loc[i, 'total'])})"
+    ),
+    key="selecionar_lancamento_excluir",
+)
+
+confirmar_exclusao = st.checkbox(
+    "Confirmo que quero excluir este lançamento",
+    key="confirmar_exclusao_lancamento",
+)
+
+if st.button("🗑 Excluir lançamento", key="botao_excluir_lancamento"):
+    if confirmar_exclusao:
+        with con() as c:
+            c.execute(
+                "DELETE FROM lanc WHERE id=?",
+                (int(lancamento_excluir_id),),
+            )
+        st.rerun()
+    else:
+        st.warning("Marque a confirmação antes de excluir.")
+               
         registro = df.set_index("id").loc[lancamento_id]
 
         with st.form("form_editar_lancamento"):
@@ -935,6 +985,10 @@ with abas[7]:
                 with con() as c:
                     c.execute("DELETE FROM cad WHERE lista=?",(nome,))
                     c.executemany("INSERT INTO cad VALUES(?,?)",[(nome,x) for x in ed[nome].dropna()])
+                           
+st.session_state["_limpar_form_novo"] = True
+st.success("Lançamento salvo!")
+st.rerun()
                 st.rerun()
 
 
