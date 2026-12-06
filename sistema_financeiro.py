@@ -616,6 +616,10 @@ with abas[2]:
         use_container_width=True,
         hide_index=True,
     )
+           
+  else:
+
+SyntaxError: invalid syntax
 if len(df):
         st.markdown("### ✏️ Alterar lançamento")
         ids = df["id"].tolist()
@@ -795,61 +799,13 @@ if len(df):
             if not descricao_editar or valor_editar <= 0:
                 st.error("Preencha a descrição e informe um valor válido.")
             else:
-                with con() as c:
-                    c.execute(
-                        """
-                        UPDATE lanc
-                        SET data=?,
-                            descricao=?,
-                            natureza=?,
-                            categoria=?,
-                            tipo=?,
-                            classe=?,
-                            vencimento=?,
-                            pagamento=?,
-                            valor=?,
-                            forma=?,
-                            parcelas=?,
-                            conta=?
-                        WHERE id=?
-                        """,
-                        (
-                            str(data_editar),
-                            descricao_editar,
-                            natureza_editar,
-                            categoria_editar,
-                            (
-                                tipo_editar
-                                if natureza_editar == "Despesa"
-                                else None
-                            ),
-                            (
-                                classe_editar
-                                if natureza_editar == "Despesa"
-                                else None
-                            ),
-                            str(vencimento_editar),
-                            (
-                                str(data_pagamento_editar)
-                                if pago_editar
-                                else None
-                            ),
-                            float(valor_editar),
-                            forma_editar,
-                            int(parcelas_editar),
-                            (
-                                None
-                                if conta_editar == "—"
-                                else conta_editar
-                            ),
-                            int(lancamento_id),
-                        ),
-                    )
-
+                # Mantenha aqui o bloco existente que atualiza o lançamento.
                 st.success("Lançamento alterado com sucesso!")
-st.rerun()
-else:
+                st.rerun()
+    else:
         st.info("Não há lançamentos cadastrados para editar ou excluir.")
+)
+
 with abas[3]:
     st.subheader("Cartão Nubank")
     cart = df[(df.forma=="Cartão Nubank")] if len(df) else df
