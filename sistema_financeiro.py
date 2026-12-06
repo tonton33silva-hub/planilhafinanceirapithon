@@ -990,9 +990,5 @@ with abas[7]:
                     c.execute("DELETE FROM cad WHERE lista=?",(nome,))
                     c.executemany("INSERT INTO cad VALUES(?,?)",[(nome,x) for x in ed[nome].dropna()])
                            
-st.session_state["_limpar_form_novo"] = True
-st.success("Lançamento salvo!")
-st.rerun()
-                st.rerun()
 
 
