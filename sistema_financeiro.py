@@ -254,9 +254,6 @@ with st.form("novo"):
 
 with abas[0]:
     import plotly.graph_objects as go
-  with abas[0]:
-    import plotly.graph_objects as go
-
     CORES = [
         "#0066B3",
         "#F28C28",
