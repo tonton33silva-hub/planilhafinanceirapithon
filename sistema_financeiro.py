@@ -216,7 +216,7 @@ if len(f):
     if mes != "Todos": f = f[f["mes"] == mes]
     if cat != "Todos": f = f[f["categoria"].str.strip() == cat]
 
-abas = st.tabs(["📊 Dashboard","➕ Novo Lançamento","📋 Lançamentos","💳 Cartão Nubank","🏦 Contas","⏰ Vencimentos","🏖 Férias","⚙ Cadastros"])
+abas = st.tabs(["📊 Dashboard","➕ Novo Lançamento","📋 Lançamentos","💳 Cartão Nubank","🏦 Contas","⏰ Vencimentos","🏖 Férias","⚙ Cadastros","💰 Orçamento mensal"])
 
 with st.form("novo"):
     desc = st.text_input("Descrição *")
