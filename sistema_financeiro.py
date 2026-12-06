@@ -22,8 +22,8 @@ st.markdown("""
     color: #1F2937;
 }
 html, body, .stApp, .stApp * {
-    font-family: "Segue UI", Arial, sans-serif !important;
-    font-size: 13px !important;
+    font-family: "Arial", Arial, sans-serif !important;
+    font-size: 14px !important;
 }
 h1, h2, h3 {
     color: #0066B3;
@@ -31,8 +31,8 @@ h1, h2, h3 {
 div[data-testid="stMetric"] {
     background: #FFFFFF;
     border: 1px solid #CCDCEB;
-    border-radius: 12px;
-    padding: 12px;
+    border-radius: 14px;
+    padding: 14px;
     box-shadow: 0 2px 8px #003B8214;
 }
 div[data-testid="stMetricValue"] {
