@@ -7,6 +7,8 @@ from datetime import date
 import pandas as pd
 import plotly.express as px
 import streamlit as st
+import os
+from pathlib import Path
 
 DB = "financeiro.db"
 JUROS_MES = 0.025  # 2,5% ao mês (aba Cadastros)
@@ -37,6 +39,59 @@ def _con():
       natureza TEXT,categoria TEXT,tipo TEXT,classe TEXT,vencimento TEXT,pagamento TEXT,valor REAL,
       forma TEXT,parcelas INTEGER,conta TEXT)""")
     return c
+           
+if st.button("📤 Salvar no OneDrive"):
+    pasta_onedrive = Path(
+        r"C:\Users\SEU_USUARIO\OneDrive\Caminho\da\pasta"
+    )
+
+    if not pasta_onedrive.exists():
+        st.error("Pasta do OneDrive não encontrada.")
+    else:
+        destino = pasta_onedrive / "PLANILHA FINANCEIRA.xlsx"
+        exportar_para_excel(str(destino))
+        st.success(f"Arquivo salvo em: {destino}")
+               
+if st.button("📤 Preparar planilha Excel"):
+    nome_arquivo = exportar_para_excel()
+
+    with open(nome_arquivo, "rb") as arquivo:
+        st.download_button(
+            "⬇ Baixar planilha Excel",
+            data=arquivo,
+            file_name="planilha_financeira.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+
+def exportar_para_excel(nome_arquivo="planilha_financeira.xlsx"):
+    with con() as c:
+        tabelas_existentes = {
+            linha[0]
+            for linha in c.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            )
+        }
+
+        tabelas = {
+            "Lançamentos": pd.read_sql("SELECT * FROM lanc", c)
+        }
+
+        for tabela_sql, aba_excel in [
+            ("f_rend", "Férias - Rendimentos"),
+            ("f_hotel", "Férias - Hotéis"),
+            ("f_gasto", "Férias - Gastos"),
+        ]:
+            if tabela_sql in tabelas_existentes:
+                tabelas[aba_excel] = pd.read_sql(
+                    f"SELECT * FROM {tabela_sql}",
+                    c
+                )
+
+    with pd.ExcelWriter(nome_arquivo, engine="openpyxl") as arquivo:
+        for aba, dados in tabelas.items():
+            dados.to_excel(arquivo, sheet_name=aba, index=False)
+
+    return nome_arquivo
 
 def lista(nome, padrao):
     with con() as c:
