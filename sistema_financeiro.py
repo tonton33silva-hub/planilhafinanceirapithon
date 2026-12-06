@@ -65,76 +65,7 @@ def _con():
         )
     """)
     return c
-           abas = st.tabs([
-    "📊 Dashboard", "➕ Novo Lançamento", "📋 Lançamentos",
-    "💳 Cartão Nubank", "🏦 Contas", "⏰ Vencimentos",
-    "🏖 Férias", "⚙ Cadastros", "💰 Orçamento mensal"
-])
-
-
-    with con() as c:
-        salvos = pd.read_sql(
-            """SELECT categoria, valor FROM orcamento_categoria
-               WHERE ano=? AND mes=?""",
-            c,
-            params=(ano_orc, mes_orc),
-        )
-
-    valores = dict(zip(salvos["categoria"], salvos["valor"]))
-    categorias_orc = list(dict.fromkeys(CATEGORIAS))
-    ed_orc = pd.DataFrame({
-        "Categoria": categorias_orc,
-        "Orçamento mensal": [
-            float(valores.get(cat, 0)) for cat in categorias_orc
-        ],
-    })
-
-    ed_orc = st.data_editor(
-        ed_orc,
-        hide_index=True,
-        use_container_width=True,
-        disabled=["Categoria"],
-        column_config={
-            "Orçamento mensal": st.column_config.NumberColumn(
-                "Orçamento mensal (R$)", min_value=0, step=50.0
-            )
-        },
-        key="editor_orcamento_mensal",
-    )
-
-    if st.button("💾 Salvar orçamentos"):
-        with con() as c:
-            c.executemany(
-                """INSERT INTO orcamento_categoria (ano, mes, categoria, valor)
-                   VALUES (?, ?, ?, ?)
-                   ON CONFLICT (ano, mes, categoria)
-                   DO UPDATE SET valor=excluded.valor""",
-                [
-                    (ano_orc, mes_orc, row["Categoria"],
-                     float(row["Orçamento mensal"] or 0))
-                    for _, row in ed_orc.iterrows()
-                ],
-            )
-        st.success("Orçamentos salvos.")
-        st.rerun()
-
-    if len(df):
-        gastos_mes = df[
-            (df["natureza"] == "Despesa")
-            & (df["ano"] == ano_orc)
-            & (df["mes"] == mes_orc)
-        ].groupby("categoria")["valor"].sum()
-
-        resumo = ed_orc.copy()
-        resumo["Gasto no mês"] = (
-            resumo["Categoria"].map(gastos_mes).fillna(0)
-        )
-        resumo["Disponível"] = (
-            resumo["Orçamento mensal"] - resumo["Gasto no mês"]
-        )
-        st.markdown("#### Acompanhamento do mês")
-        st.dataframe(resumo, hide_index=True, use_container_width=True)
-           
+ 
 if st.button("📤 Salvar no OneDrive"):
     pasta_onedrive = Path(
         r"C:\Users\SEU_USUARIO\OneDrive\Caminho\da\pasta"
