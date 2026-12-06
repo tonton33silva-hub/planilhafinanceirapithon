@@ -184,6 +184,10 @@ def carregar():
 
 def brl(v): return f"R$ {v:,.2f}".replace(",","X").replace(".",",").replace("X",".")
 
+def formatar_moedas(dados, colunas):
+    formatos = {coluna: brl for coluna in colunas if coluna in dados.columns}
+    return dados.style.format(formatos, na_rep="—")
+
 st.title("💠 SISTEMA FINANCEIRO COMPLETO")
 df = carregar()
 with st.sidebar:
@@ -368,7 +372,7 @@ with abas[1]:
     desc = b.text_input("Descrição *")
     nat = c3.selectbox("Natureza *", ["Despesa", "Receita"])
     cat2 = a.selectbox("Categoria *", CATEGORIAS)
-    val = st.number_input("Valor (R$) *", min_value=0.0, step=0.01)
+    val = st.number_input("Valor (R$) *", min_value=0.0, step=0.01, format="%.2f"))
 
     if nat == "Despesa":
         with con() as c:
@@ -664,3 +668,30 @@ with abas[7]:
                     c.execute("DELETE FROM cad WHERE lista=?",(nome,))
                     c.executemany("INSERT INTO cad VALUES(?,?)",[(nome,x) for x in ed[nome].dropna()])
                 st.rerun()
+
+# Aba Lançamentos
+st.dataframe(
+    formatar_moedas(
+        v.drop(columns=["ano", "mes"], errors="ignore"),
+        ["valor", "juros", "total"],
+    ),
+    use_container_width=True,
+    hide_index=True,
+)
+
+# Aba Cartão Nubank
+st.dataframe(
+    formatar_moedas(
+        cart[["data", "descricao", "categoria", "valor", "parcelas", "vencimento", "status"]],
+        ["valor"],
+    ),
+    use_container_width=True,
+    hide_index=True,
+)
+
+# Aba Vencimentos
+st.dataframe(
+    formatar_moedas(p[["vencimento", "descricao", "total", "status"]], ["total"]),
+    use_container_width=True,
+    hide_index=True,
+)
