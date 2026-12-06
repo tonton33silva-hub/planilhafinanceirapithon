@@ -576,20 +576,233 @@ with abas[8]:
 
 with abas[2]:
     st.subheader("Lançamentos")
+
     q = st.text_input("🔎 Buscar descrição")
-    v = f[f.descricao.str.contains(q, case=False, na=False)] if (q and len(f)) else f
-    st.dataframe(v.drop(columns=["ano","mes"], errors="ignore"), use_container_width=True, hide_index=True)
-    ab = df[df.pagamento.isna()] if len(df) else df
-    if len(ab):
-        sel = st.selectbox("Registrar pagamento de:", ab["id"], format_func=lambda i: f"#{i} - {ab.set_index('id').loc[i,'descricao']} ({brl(ab.set_index('id').loc[i,'total'])})")
-        if st.button("✅ Registrar pagamento hoje"):
-            with con() as c: c.execute("UPDATE lanc SET pagamento=? WHERE id=?", (str(date.today()), int(sel)))
-            st.rerun()
-    ex = st.selectbox("Excluir lançamento:", df["id"] if len(df) else [])
-    if len(df) and st.button("🗑 Excluir"):
-        with con() as c: c.execute("DELETE FROM lanc WHERE id=?", (int(ex),))
-        st.rerun()
-    st.download_button("⬇ Exportar CSV", f.to_csv(index=False).encode(), "lancamentos.csv")
+    v = (
+        f[f.descricao.str.contains(q, case=False, na=False)]
+        if (q and len(f))
+        else f
+    )
+
+    st.dataframe(
+        v.drop(columns=["ano", "mes"], errors="ignore"),
+        use_container_width=True,
+        hide_index=True,
+    )
+
+    if len(df):
+        st.markdown("### ✏️ Alterar lançamento")
+
+        ids = df["id"].tolist()
+
+        lancamento_id = st.selectbox(
+            "Selecione o lançamento",
+            ids,
+            format_func=lambda i: (
+                f"#{i} - "
+                f"{df.set_index('id').loc[i, 'descricao']} "
+                f"({brl(df.set_index('id').loc[i, 'total'])})"
+            ),
+            key="editar_lancamento_id",
+        )
+
+        registro = df.set_index("id").loc[lancamento_id]
+
+        with st.form("form_editar_lancamento"):
+            col1, col2, col3 = st.columns(3)
+
+            data_editar = col1.date_input(
+                "Data",
+                value=(
+                    registro["data"].date()
+                    if pd.notna(registro["data"])
+                    else date.today()
+                ),
+            )
+
+            descricao_editar = col2.text_input(
+                "Descrição",
+                value=str(registro["descricao"] or ""),
+            )
+
+            natureza_editar = col3.selectbox(
+                "Natureza",
+                ["Despesa", "Receita"],
+                index=(
+                    0
+                    if registro["natureza"] == "Despesa"
+                    else 1
+                ),
+            )
+
+            col4, col5, col6 = st.columns(3)
+
+            categorias_disponiveis = (
+                CATEGORIAS
+                if registro["categoria"] in CATEGORIAS
+                else CATEGORIAS + [registro["categoria"]]
+            )
+
+            categoria_editar = col4.selectbox(
+                "Categoria",
+                categorias_disponiveis,
+                index=categorias_disponiveis.index(
+                    registro["categoria"]
+                ),
+            )
+
+            valor_editar = col5.number_input(
+                "Valor",
+                min_value=0.0,
+                value=float(registro["valor"]),
+                step=0.01,
+                format="%.2f",
+            )
+
+            formas_disponiveis = (
+                FORMAS
+                if registro["forma"] in FORMAS
+                else FORMAS + [registro["forma"]]
+            )
+
+            forma_editar = col6.selectbox(
+                "Forma de pagamento",
+                formas_disponiveis,
+                index=formas_disponiveis.index(registro["forma"]),
+            )
+
+            col7, col8, col9 = st.columns(3)
+
+            vencimento_editar = col7.date_input(
+                "Vencimento",
+                value=(
+                    registro["vencimento"].date()
+                    if pd.notna(registro["vencimento"])
+                    else date.today()
+                ),
+            )
+
+            pago_editar = col8.checkbox(
+                "Já pago?",
+                value=pd.notna(registro["pagamento"]),
+            )
+
+            data_pagamento_editar = col9.date_input(
+                "Data do pagamento",
+                value=(
+                    registro["pagamento"].date()
+                    if pd.notna(registro["pagamento"])
+                    else date.today()
+                ),
+            )
+
+            col10, col11, col12 = st.columns(3)
+
+            tipos_disponiveis = (
+                TIPOS
+                if registro["tipo"] in TIPOS
+                else TIPOS + [str(registro["tipo"])]
+            )
+
+            tipo_editar = col10.selectbox(
+                "Tipo",
+                tipos_disponiveis,
+                index=tipos_disponiveis.index(registro["tipo"]),
+            )
+
+            classes_disponiveis = (
+                CLASSES
+                if registro["classe"] in CLASSES
+                else CLASSES + [str(registro["classe"])]
+            )
+
+            classe_editar = col11.selectbox(
+                "Classificação",
+                classes_disponiveis,
+                index=classes_disponiveis.index(registro["classe"]),
+            )
+
+            parcelas_editar = col12.number_input(
+                "Parcelas",
+                min_value=1,
+                max_value=60,
+                value=int(registro["parcelas"])
+                if pd.notna(registro["parcelas"])
+                else 1,
+            )
+
+            conta_editar = st.selectbox(
+                "Conta bancária",
+                ["—"] + CONTAS,
+                index=(
+                    CONTAS.index(registro["conta"]) + 1
+                    if pd.notna(registro["conta"])
+                    and registro["conta"] in CONTAS
+                    else 0
+                ),
+            )
+
+            salvar_edicao = st.form_submit_button(
+                "💾 Alterar lançamento"
+            )
+
+        if salvar_edicao:
+            if not descricao_editar or valor_editar <= 0:
+                st.error("Preencha a descrição e informe um valor válido.")
+            else:
+                with con() as c:
+                    c.execute(
+                        """
+                        UPDATE lanc
+                        SET data=?,
+                            descricao=?,
+                            natureza=?,
+                            categoria=?,
+                            tipo=?,
+                            classe=?,
+                            vencimento=?,
+                            pagamento=?,
+                            valor=?,
+                            forma=?,
+                            parcelas=?,
+                            conta=?
+                        WHERE id=?
+                        """,
+                        (
+                            str(data_editar),
+                            descricao_editar,
+                            natureza_editar,
+                            categoria_editar,
+                            (
+                                tipo_editar
+                                if natureza_editar == "Despesa"
+                                else None
+                            ),
+                            (
+                                classe_editar
+                                if natureza_editar == "Despesa"
+                                else None
+                            ),
+                            str(vencimento_editar),
+                            (
+                                str(data_pagamento_editar)
+                                if pago_editar
+                                else None
+                            ),
+                            float(valor_editar),
+                            forma_editar,
+                            int(parcelas_editar),
+                            (
+                                None
+                                if conta_editar == "—"
+                                else conta_editar
+                            ),
+                            int(lancamento_id),
+                        ),
+                    )
+
+                st.success("Lançamento alterado com sucesso!")
+                st.rerun()
 
 with abas[3]:
     st.subheader("Cartão Nubank")
