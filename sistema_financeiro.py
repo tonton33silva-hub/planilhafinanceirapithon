@@ -13,7 +13,7 @@ from pathlib import Path
 DB = "financeiro.db"
 JUROS_MES = 0.025  # 2,5% ao mês (aba Cadastros)
 LIMITE_CARTAO = 9501.0
-st.set_page_config(page_title="Sistema Financeiro", page_icon="💠", layout="wide")
+st.set_page_config(page_title="Sistema Financeiro Completo", page_icon="💠", layout="wide")
 st.markdown("""<style>
 .stApp{background:#0B1220;color:#E2E8F0}
 h1,h2,h3{color:#67E8F9}
