@@ -310,6 +310,7 @@ with abas[0]:
 with abas[1]:
     st.subheader("Novo lançamento")
     a, b, c3 = st.columns(3)
+
     d = a.date_input("Data do lançamento", date.today())
     desc = b.text_input("Descrição *")
     nat = c3.selectbox("Natureza *", ["Despesa", "Receita"])
@@ -317,63 +318,79 @@ with abas[1]:
     val = st.number_input("Valor (R$) *", min_value=0.0, step=0.01)
 
     if nat == "Despesa":
-        # Mantenha aqui o código do orçamento,
-        # com mais 4 espaços de indentação.
+        with con() as c:
+            linha = c.execute(
+                """SELECT valor FROM orcamento_categoria
+                   WHERE ano=? AND mes=? AND categoria=?""",
+                (d.year, d.month, cat2),
+            ).fetchone()
 
+        orcamento = float(linha[0]) if linha else 0.0
+        gasto_mes = 0.0
+
+        if len(df):
+            gasto_mes = df.loc[
+                (df["natureza"] == "Despesa")
+                & (df["categoria"].fillna("").str.strip() == cat2.strip())
+                & (df["ano"] == d.year)
+                & (df["mes"] == d.month),
+                "valor",
+            ].sum()
+
+        previsto = gasto_mes + val
+
+        if orcamento > 0:
+            st.caption(
+                f"Orçamento de {cat2} em {d.month:02d}/{d.year}: "
+                f"{brl(orcamento)} · gasto antes deste lançamento: "
+                f"{brl(gasto_mes)}"
+            )
+            st.progress(min(previsto / orcamento, 1.0))
+            restante = orcamento - previsto
+
+            if restante >= 0:
+                st.success(f"Após este lançamento, restarão {brl(restante)}.")
+            else:
+                st.warning(
+                    f"Este lançamento ultrapassará o orçamento em "
+                    f"{brl(-restante)}."
+                )
+        else:
+            st.info(
+                "Ainda não há orçamento definido para esta categoria "
+                "neste mês. Configure-o na aba de orçamento mensal."
+            )
+
+    forma = c3.selectbox("Forma de pagamento *", FORMAS)
+    parc = a.number_input("Parcelas", 1, 60, 1)
+    venc = b.date_input("Vencimento", date.today())
+    pago = c3.checkbox("Já pago?")
+    dpag = a.date_input("Data do pagamento", date.today())
+    tipo = b.selectbox("Tipo de despesa", TIPOS)
+    cls = c3.selectbox("Classificação", CLASSES)
+    conta = a.selectbox("Conta bancária", ["—"] + CONTAS)
+
+    if st.button("💾 Salvar lançamento"):
+        if not desc or val <= 0:
+            st.error("Preencha descrição e valor.")
+        else:
             with con() as c:
-                linha = c.execute(
-                    """SELECT valor FROM orcamento_categoria
-                       WHERE ano=? AND mes=? AND categoria=?""",
-                    (d.year, d.month, cat2),
-                ).fetchone()
-
-            orcamento = float(linha[0]) if linha else 0.0
-            gasto_mes = 0.0
-            if len(df):
-                gasto_mes = df.loc[
-                    (df["natureza"] == "Despesa")
-                    & (df["categoria"].fillna("").str.strip() == cat2.strip())
-                    & (df["ano"] == d.year)
-                    & (df["mes"] == d.month),
-                    "valor",
-                ].sum()
-
-            previsto = gasto_mes + val
-            if orcamento > 0:
-                st.caption(
-                    f"Orçamento de {cat2} em {d.month:02d}/{d.year}: "
-                    f"{brl(orcamento)} · gasto antes deste lançamento: "
-                    f"{brl(gasto_mes)}"
+                c.execute(
+                    """INSERT INTO lanc(
+                        data, descricao, natureza, categoria, tipo, classe,
+                        vencimento, pagamento, valor, forma, parcelas, conta
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (
+                        str(d), desc, nat, cat2,
+                        tipo if nat == "Despesa" else None,
+                        cls if nat == "Despesa" else None,
+                        str(venc), str(dpag) if pago else None,
+                        val, forma, int(parc),
+                        None if conta == "—" else conta,
+                    ),
                 )
-                st.progress(min(previsto / orcamento, 1.0))
-                restante = orcamento - previsto
-                if restante >= 0:
-                    st.success(f"Após este lançamento, restarão {brl(restante)}.")
-                else:
-                    st.warning(
-                        f"Este lançamento ultrapassará o orçamento em "
-                        f"{brl(-restante)}."
-                    )
-            else:
-                st.info(
-                    "Ainda não há orçamento definido para esta categoria "
-                    "neste mês. Configure-o na aba 💰 Orçamento mensal."
-                )
-
-forma = c3.selectbox("Forma de pagamento *", FORMAS)
-        parc = a.number_input("Parcelas", 1, 60, 1)
-        venc = b.date_input("Vencimento", date.today())
-        pago = c3.checkbox("Já pago?")
-        dpag = a.date_input("Data do pagamento", date.today())
-        tipo = b.selectbox("Tipo de despesa", TIPOS); cls = c3.selectbox("Classificação", CLASSES)
-        conta = a.selectbox("Conta bancária", ["—"]+CONTAS)
-        if st.button("💾 Salvar lançamento"):
-            if not desc or val <= 0: st.error("Preencha descrição e valor.")
-            else:
-                with con() as c:
-                    c.execute("INSERT INTO lanc(data,descricao,natureza,categoria,tipo,classe,vencimento,pagamento,valor,forma,parcelas,conta) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
-                      (str(d),desc,nat,cat2,tipo if nat=="Despesa" else None,cls if nat=="Despesa" else None,str(venc),str(dpag) if pago else None,val,forma,int(parc),None if conta=="—" else conta))
-                st.success("Lançamento salvo!"); st.rerun()
+            st.success("Lançamento salvo!")
+            st.rerun()
 
 with abas[8]:
     st.subheader("💰 Orçamento mensal por categoria")
