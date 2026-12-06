@@ -117,6 +117,20 @@ if st.button("📤 Preparar planilha Excel"):
         )
 
 def exportar_para_excel(nome_arquivo="planilha_financeira.xlsx"):
+    listas = {
+        "Naturezas": NATUREZAS,
+        "Categorias": CATEGORIAS,
+        "Tipos": TIPOS,
+        "Classes": CLASSES,
+        "Formas": FORMAS,
+        "Contas": CONTAS,
+    }
+
+    cadastros = pd.DataFrame({
+        nome: pd.Series(itens)
+        for nome, itens in listas.items()
+    })
+
     with con() as c:
         tabelas_existentes = {
             linha[0]
@@ -126,7 +140,8 @@ def exportar_para_excel(nome_arquivo="planilha_financeira.xlsx"):
         }
 
         tabelas = {
-            "Lançamentos": pd.read_sql("SELECT * FROM lanc", c)
+            "Lançamentos": pd.read_sql("SELECT * FROM lanc", c),
+            "Cadastros": cadastros,
         }
 
         for tabela_sql, aba_excel in [
@@ -136,8 +151,7 @@ def exportar_para_excel(nome_arquivo="planilha_financeira.xlsx"):
         ]:
             if tabela_sql in tabelas_existentes:
                 tabelas[aba_excel] = pd.read_sql(
-                    f"SELECT * FROM {tabela_sql}",
-                    c
+                    f"SELECT * FROM {tabela_sql}", c
                 )
 
     with pd.ExcelWriter(nome_arquivo, engine="openpyxl") as arquivo:
@@ -151,7 +165,12 @@ def lista(nome, padrao):
         c.execute("CREATE TABLE IF NOT EXISTS cad(lista TEXT, item TEXT)")
         r = [x[0] for x in c.execute("SELECT item FROM cad WHERE lista=? ORDER BY rowid",(nome,))]
     return r or padrao
-CATEGORIAS = lista("Categorias", CATEGORIAS); TIPOS = lista("Tipos", TIPOS)
+CATEGORIAS = lista("Categorias", CATEGORIAS)
+TIPOS = lista("Tipos", TIPOS)
+CLASSES = lista("Classes", CLASSES)
+FORMAS = lista("Formas", FORMAS)
+NATUREZAS = lista("Naturezas", ["Despesa", "Receita"])
+CONTAS = lista("Contas", CONTAS)
 CLASSES = lista("Classes", CLASSES); FORMAS = lista("Formas", FORMAS)
 
 def tabela(nome, padrao):
@@ -448,6 +467,43 @@ with abas[1]:
                 )
             st.success("Lançamento salvo!")
             st.rerun()
+
+
+up.seek(0)
+arquivo_excel = pd.ExcelFile(up)
+
+if "Cadastros" in arquivo_excel.sheet_names:
+    cadastros_excel = arquivo_excel.parse("Cadastros")
+
+    colunas_cadastros = {
+        "Naturezas": "Naturezas",
+        "Categorias": "Categorias",
+        "Tipos": "Tipos",
+        "Classes": "Classes",
+        "Formas": "Formas",
+        "Contas": "Contas",
+    }
+
+    with con() as c:
+        c.execute("CREATE TABLE IF NOT EXISTS cad(lista TEXT, item TEXT)")
+
+        for lista_nome, coluna_excel in colunas_cadastros.items():
+            if coluna_excel not in cadastros_excel.columns:
+                continue
+
+            itens = (
+                cadastros_excel[coluna_excel]
+                .dropna()
+                .astype(str)
+                .str.strip()
+            )
+            itens = itens[itens.ne("")].drop_duplicates()
+
+            c.execute("DELETE FROM cad WHERE lista=?", (lista_nome,))
+            c.executemany(
+                "INSERT INTO cad(lista, item) VALUES (?, ?)",
+                [(lista_nome, item) for item in itens],
+            )
 
 with abas[8]:
     st.subheader("💰 Orçamento mensal por categoria")
