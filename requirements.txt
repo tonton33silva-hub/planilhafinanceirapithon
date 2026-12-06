@@ -3,3 +3,8 @@ uvicorn
 msal
 python-dotenv
 requests
+streamlit
+pandas
+plotly
+openpyxl
+
