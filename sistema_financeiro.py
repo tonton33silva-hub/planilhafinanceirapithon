@@ -439,10 +439,6 @@ with abas[1]:
     st.subheader("Novo lançamento")
     a, b, c3 = st.columns(3)
 
-    with abas[1]:
-    st.subheader("Novo lançamento")
-    a, b, c3 = st.columns(3)
-
     d = a.date_input("Data do lançamento", date.today(), key="novo_data")
     desc = b.text_input("Descrição *", key="novo_desc")
     nat = c3.selectbox(
@@ -451,6 +447,7 @@ with abas[1]:
         key="novo_natureza",
     )
     cat2 = a.selectbox("Categoria *", CATEGORIAS, key="novo_categoria")
+           
     val = st.number_input(
         "Valor (R$) *",
         min_value=0.0,
@@ -458,8 +455,7 @@ with abas[1]:
         format="%.2f",
         key="novo_valor",
     )
-
-    if nat == "Despesa":
+ if nat == "Despesa":
         # mantenha aqui o conteúdo atual deste bloco
         ...
            
