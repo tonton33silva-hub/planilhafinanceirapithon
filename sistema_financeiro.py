@@ -669,32 +669,4 @@ with abas[7]:
                     c.executemany("INSERT INTO cad VALUES(?,?)",[(nome,x) for x in ed[nome].dropna()])
                 st.rerun()
 
-# Aba Lançamentos
-st.dataframe(
-    formatar_moedas(
-        v.drop(columns=["ano", "mes"], errors="ignore"),
-        ["valor", "juros", "total"],
-    ),
-    use_container_width=True,
-    hide_index=True,
-)
 
-# Aba Cartão Nubank
-st.dataframe(
-    formatar_moedas(
-        cart[["data", "descricao", "categoria", "valor", "parcelas", "vencimento", "status"]],
-        ["valor"],
-    ),
-    use_container_width=True,
-    hide_index=True,
-)
-
-# Aba Vencimentos
-st.dataframe(
-    formatar_moedas(
-        p[["vencimento", "descricao", "total", "status"]],
-        ["total"],
-    ),
-    use_container_width=True,
-    hide_index=True,
-)
