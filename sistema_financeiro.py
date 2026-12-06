@@ -447,7 +447,6 @@ with abas[1]:
         key="novo_natureza",
     )
     cat2 = a.selectbox("Categoria *", CATEGORIAS, key="novo_categoria")
-           
     val = st.number_input(
         "Valor (R$) *",
         min_value=0.0,
@@ -455,10 +454,7 @@ with abas[1]:
         format="%.2f",
         key="novo_valor",
     )
- if nat == "Despesa":
-        # mantenha aqui o conteúdo atual deste bloco
-        ...
-           
+
     if nat == "Despesa":
         with con() as c:
             linha = c.execute(
