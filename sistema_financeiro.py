@@ -220,38 +220,69 @@ with st.sidebar:
     cat = st.selectbox("Categoria", ["Todos"]+cats)
     st.divider()
     up = st.file_uploader("Importar planilha (.xlsx)", type="xlsx")
+           
 if up and st.button("📥 Importar aba Lançamentos"):
     x = pd.read_excel(up, sheet_name="Lançamentos", header=3)
 
     m = {
-        "Data Lançamento":"data",
-        "Descrição":"descricao",
-        "Natureza":"natureza",
-        "Categoria":"categoria",
-        "Tipo de Despesa":"tipo",
-        "Classificação":"classe",
-        "Vencimento":"vencimento",
-        "Data Pagamento":"pagamento",
-        "Valor":"valor",
-        "Forma de Pagamento":"forma",
-        "Parcelas":"parcelas",
-        "Origem/Destino da Conta":"conta"
+        "Data Lançamento": "data",
+        "Descrição": "descricao",
+        "Natureza": "natureza",
+        "Categoria": "categoria",
+        "Tipo de Despesa": "tipo",
+        "Classificação": "classe",
+        "Vencimento": "vencimento",
+        "Data Pagamento": "pagamento",
+        "Valor": "valor",
+        "Forma de Pagamento": "forma",
+        "Parcelas": "parcelas",
+        "Origem/Destino da Conta": "conta",
     }
 
     x = x[list(m)].rename(columns=m).dropna(subset=["descricao"])
 
-    for col in ["data","vencimento","pagamento"]:
-        x[col] = pd.to_datetime(
-            x[col], errors="coerce"
-        ).dt.strftime("%Y-%m-%d")
+    for col in ["data", "vencimento", "pagamento"]:
+        x[col] = pd.to_datetime(x[col], errors="coerce").dt.strftime("%Y-%m-%d")
 
     with con() as c:
         c.execute("DELETE FROM lanc")
         x.to_sql("lanc", c, if_exists="append", index=False)
 
-    st.success(
-        f"Banco zerado e {len(x)} lançamentos importados."
-    )
+    # A leitura dos cadastros também fica dentro do bloco,
+    # pois só deve ocorrer quando há um arquivo enviado.
+    up.seek(0)
+    arquivo_excel = pd.ExcelFile(up)
+
+    if "Cadastros" in arquivo_excel.sheet_names:
+        cadastros_excel = arquivo_excel.parse("Cadastros")
+
+        colunas_cadastros = [
+            "Naturezas", "Categorias", "Tipos",
+            "Classes", "Formas", "Contas",
+        ]
+
+        with con() as c:
+            c.execute("CREATE TABLE IF NOT EXISTS cad(lista TEXT, item TEXT)")
+
+            for nome in colunas_cadastros:
+                if nome not in cadastros_excel.columns:
+                    continue
+
+                itens = (
+                    cadastros_excel[nome]
+                    .dropna()
+                    .astype(str)
+                    .str.strip()
+                )
+                itens = itens[itens.ne("")].drop_duplicates()
+
+                c.execute("DELETE FROM cad WHERE lista=?", (nome,))
+                c.executemany(
+                    "INSERT INTO cad(lista, item) VALUES (?, ?)",
+                    [(nome, item) for item in itens],
+                )
+
+    st.success(f"Banco zerado e {len(x)} lançamentos importados.")
     st.rerun()
 
 if st.button("🗑 Zerar Banco de Dados"):
@@ -468,42 +499,6 @@ with abas[1]:
             st.success("Lançamento salvo!")
             st.rerun()
 
-
-up.seek(0)
-arquivo_excel = pd.ExcelFile(up)
-
-if "Cadastros" in arquivo_excel.sheet_names:
-    cadastros_excel = arquivo_excel.parse("Cadastros")
-
-    colunas_cadastros = {
-        "Naturezas": "Naturezas",
-        "Categorias": "Categorias",
-        "Tipos": "Tipos",
-        "Classes": "Classes",
-        "Formas": "Formas",
-        "Contas": "Contas",
-    }
-
-    with con() as c:
-        c.execute("CREATE TABLE IF NOT EXISTS cad(lista TEXT, item TEXT)")
-
-        for lista_nome, coluna_excel in colunas_cadastros.items():
-            if coluna_excel not in cadastros_excel.columns:
-                continue
-
-            itens = (
-                cadastros_excel[coluna_excel]
-                .dropna()
-                .astype(str)
-                .str.strip()
-            )
-            itens = itens[itens.ne("")].drop_duplicates()
-
-            c.execute("DELETE FROM cad WHERE lista=?", (lista_nome,))
-            c.executemany(
-                "INSERT INTO cad(lista, item) VALUES (?, ?)",
-                [(lista_nome, item) for item in itens],
-            )
 
 with abas[8]:
     st.subheader("💰 Orçamento mensal por categoria")
