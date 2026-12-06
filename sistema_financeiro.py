@@ -10,16 +10,6 @@ import streamlit as st
 import os
 from pathlib import Path
 
-    c.execute("""
-        CREATE TABLE IF NOT EXISTS orcamento_categoria(
-            ano INTEGER NOT NULL,
-            mes INTEGER NOT NULL,
-            categoria TEXT NOT NULL,
-            valor REAL NOT NULL DEFAULT 0,
-            PRIMARY KEY (ano, mes, categoria)
-        )
-    """)
-
 DB = "financeiro.db"
 JUROS_MES = 0.025  # 2,5% ao mês (aba Cadastros)
 LIMITE_CARTAO = 9501.0
@@ -43,33 +33,44 @@ CONTAS = ["CAIXA","NUBANK"]
 def con():
     return _con()
 
+def con():
+    return _con()
+
 def _con():
     c = sqlite3.connect(DB)
-    c.execute("""CREATE TABLE IF NOT EXISTS lanc(id INTEGER PRIMARY KEY AUTOINCREMENT,data TEXT,descricao TEXT,
-      natureza TEXT,categoria TEXT,tipo TEXT,classe TEXT,vencimento TEXT,pagamento TEXT,valor REAL,
-      forma TEXT,parcelas INTEGER,conta TEXT)""")
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS lanc(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            data TEXT,
+            descricao TEXT,
+            natureza TEXT,
+            categoria TEXT,
+            tipo TEXT,
+            classe TEXT,
+            vencimento TEXT,
+            pagamento TEXT,
+            valor REAL,
+            forma TEXT,
+            parcelas INTEGER,
+            conta TEXT
+        )
+    """)
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS orcamento_categoria(
+            ano INTEGER NOT NULL,
+            mes INTEGER NOT NULL,
+            categoria TEXT NOT NULL,
+            valor REAL NOT NULL DEFAULT 0,
+            PRIMARY KEY (ano, mes, categoria)
+        )
+    """)
     return c
-           bas = st.tabs([
+           abas = st.tabs([
     "📊 Dashboard", "➕ Novo Lançamento", "📋 Lançamentos",
     "💳 Cartão Nubank", "🏦 Contas", "⏰ Vencimentos",
     "🏖 Férias", "⚙ Cadastros", "💰 Orçamento mensal"
 ])
 
-with abas[8]:
-    st.subheader("💰 Orçamento mensal por categoria")
-
-    anos_orc = sorted(
-        set(df["ano"].dropna().astype(int)) | {date.today().year}
-    ) if len(df) else [date.today().year]
-
-    col_ano, col_mes = st.columns(2)
-    ano_orc = col_ano.selectbox("Ano do orçamento", anos_orc)
-    mes_orc = col_mes.selectbox(
-        "Mês do orçamento",
-        range(1, 13),
-        format_func=lambda m: MESES[m - 1],
-        index=date.today().month - 1,
-    )
 
     with con() as c:
         salvos = pd.read_sql(
@@ -383,7 +384,48 @@ with abas[1]:
         nat = c3.selectbox("Natureza *", ["Despesa","Receita"])
         cat2 = a.selectbox("Categoria *", CATEGORIAS)
         val = st.number_input("Valor (R$) *", min_value=0.0, step=0.01))
-        forma = c3.selectbox("Forma de pagamento *", FORMAS)
+  if nat == "Despesa":
+            with con() as c:
+                linha = c.execute(
+                    """SELECT valor FROM orcamento_categoria
+                       WHERE ano=? AND mes=? AND categoria=?""",
+                    (d.year, d.month, cat2),
+                ).fetchone()
+
+            orcamento = float(linha[0]) if linha else 0.0
+            gasto_mes = 0.0
+            if len(df):
+                gasto_mes = df.loc[
+                    (df["natureza"] == "Despesa")
+                    & (df["categoria"].fillna("").str.strip() == cat2.strip())
+                    & (df["ano"] == d.year)
+                    & (df["mes"] == d.month),
+                    "valor",
+                ].sum()
+
+            previsto = gasto_mes + val
+            if orcamento > 0:
+                st.caption(
+                    f"Orçamento de {cat2} em {d.month:02d}/{d.year}: "
+                    f"{brl(orcamento)} · gasto antes deste lançamento: "
+                    f"{brl(gasto_mes)}"
+                )
+                st.progress(min(previsto / orcamento, 1.0))
+                restante = orcamento - previsto
+                if restante >= 0:
+                    st.success(f"Após este lançamento, restarão {brl(restante)}.")
+                else:
+                    st.warning(
+                        f"Este lançamento ultrapassará o orçamento em "
+                        f"{brl(-restante)}."
+                    )
+            else:
+                st.info(
+                    "Ainda não há orçamento definido para esta categoria "
+                    "neste mês. Configure-o na aba 💰 Orçamento mensal."
+                )
+
+forma = c3.selectbox("Forma de pagamento *", FORMAS)
         parc = a.number_input("Parcelas", 1, 60, 1)
         venc = b.date_input("Vencimento", date.today())
         pago = c3.checkbox("Já pago?")
@@ -397,6 +439,22 @@ with abas[1]:
                     c.execute("INSERT INTO lanc(data,descricao,natureza,categoria,tipo,classe,vencimento,pagamento,valor,forma,parcelas,conta) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
                       (str(d),desc,nat,cat2,tipo if nat=="Despesa" else None,cls if nat=="Despesa" else None,str(venc),str(dpag) if pago else None,val,forma,int(parc),None if conta=="—" else conta))
                 st.success("Lançamento salvo!"); st.rerun()
+
+with abas[8]:
+    st.subheader("💰 Orçamento mensal por categoria")
+
+    anos_orc = sorted(
+        set(df["ano"].dropna().astype(int)) | {date.today().year}
+    ) if len(df) else [date.today().year]
+
+    col_ano, col_mes = st.columns(2)
+    ano_orc = col_ano.selectbox("Ano do orçamento", anos_orc)
+    mes_orc = col_mes.selectbox(
+        "Mês do orçamento",
+        range(1, 13),
+        format_func=lambda m: MESES[m - 1],
+        index=date.today().month - 1,
+    )
 
 with abas[2]:
     st.subheader("Lançamentos")
