@@ -467,12 +467,56 @@ with abas[6]:
     adultos = d4.number_input("Adultos", 0, 20, 2); criancas = d4.number_input("Crianças", 0, 20, 2)
     st.caption(f"Noites: {(volta-ida).days}")
     st.markdown("**Rendimentos que vou receber**")
-    rend = st.data_editor(tabela("f_rend", pd.DataFrame({"Fonte":["Férias (1/3)","Outros"],"Data":["2027-01-26"]*2,"Valor":[4494.02,1500.0],"Obs":["ferias","APIP"]})), num_rows="dynamic", use_container_width=True, key="rend")
+           
+           rend = st.data_editor(
+    tabela(
+        "f_rend",
+        pd.DataFrame({
+            "Fonte": ["Férias (1/3)", "Outros"],
+            "Data": ["2027-01-26", "2027-01-26"],
+            "Valor": [4494.02, 1500.0],
+            "Obs": ["Férias", "APIP"],
+        }),
+    ),
+    num_rows="dynamic",
+    use_container_width=True,
+    key="rend",
+)
+           
     st.markdown("**Cotações de hotéis / pousadas**")
-    hot = st.data_editor(tabela("f_hotel", pd.DataFrame({"Hotel":["Lagoa Ecotawes"],"Fonte":["APP Booking"],"Noites":[6],"Diária":[636.96],"Escolhido":[True],"Obs":["Meia pensão"]})), num_rows="dynamic", use_container_width=True, key="hot")
-    st.markdown("**Passeios e outros gastos**")
-    gas = st.data_editor(tabela("f_gasto", pd.DataFrame({"Tipo":["Passeios","Outros"],"Descrição":["Passeios e saídas","Outros gastos"],"Valor":[1220.0,644.0]})), num_rows="dynamic", use_container_width=True, key="gas")
-    if st.button("💾 Salvar planejamento"):
+
+hot = st.data_editor(
+    tabela(
+        "f_rend",
+        pd.DataFrame({
+            "Fonte": ["Férias (1/3)", "Outros"],
+            "Data": ["2027-01-26", "2027-01-26"],
+            "Valor": [4494.02, 1500.0],
+            "Obs": ["Férias", "APIP"],
+        }),
+    ),
+    num_rows="dynamic",
+    use_container_width=True,
+    key="rend",
+)
+
+st.markdown("**Passeios e outros gastos**")    
+gas = st.data_editor(
+    tabela(
+        "f_rend",
+        pd.DataFrame({
+            "Fonte": ["Férias (1/3)", "Outros"],
+            "Data": ["2027-01-26", "2027-01-26"],
+            "Valor": [4494.02, 1500.0],
+            "Obs": ["Férias", "APIP"],
+        }),
+    ),
+    num_rows="dynamic",
+    use_container_width=True,
+    key="rend",
+)
+
+if st.button("💾 Salvar planejamento"):
         salvar_tabela("f_rend", rend); salvar_tabela("f_hotel", hot); salvar_tabela("f_gasto", gas); st.success("Salvo!")
     tr = rend["Valor"].fillna(0).sum()
     hosp = (hot[hot["Escolhido"]==True]["Noites"].fillna(0)*hot[hot["Escolhido"]==True]["Diária"].fillna(0)).sum()
