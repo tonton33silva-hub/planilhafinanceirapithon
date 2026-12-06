@@ -462,69 +462,89 @@ with abas[5]:
 with abas[6]:
     st.subheader("🏖 Férias - planejamento da viagem")
     a, b, c3, d4 = st.columns(4)
+
     destino = a.text_input("Destino", "Caldas Novas - GO")
-    ida = b.date_input("Data de ida", date(2027,1,25)); volta = c3.date_input("Data de volta", date(2027,1,31))
-    adultos = d4.number_input("Adultos", 0, 20, 2); criancas = d4.number_input("Crianças", 0, 20, 2)
-    st.caption(f"Noites: {(volta-ida).days}")
+    ida = b.date_input("Data de ida", date(2027, 1, 25))
+    volta = c3.date_input("Data de volta", date(2027, 1, 31))
+    adultos = d4.number_input("Adultos", 0, 20, 2)
+    criancas = d4.number_input("Crianças", 0, 20, 2)
+    st.caption(f"Noites: {(volta - ida).days}")
+
     st.markdown("**Rendimentos que vou receber**")
-           
-           rend = st.data_editor(
-    tabela(
-        "f_rend",
-        pd.DataFrame({
-            "Fonte": ["Férias (1/3)", "Outros"],
-            "Data": ["2027-01-26", "2027-01-26"],
-            "Valor": [4494.02, 1500.0],
-            "Obs": ["Férias", "APIP"],
-        }),
-    ),
-    num_rows="dynamic",
-    use_container_width=True,
-    key="rend",
-)
-           
+    rend = st.data_editor(
+        tabela(
+            "f_rend",
+            pd.DataFrame({
+                "Fonte": ["Férias (1/3)", "Outros"],
+                "Data": ["2027-01-26", "2027-01-26"],
+                "Valor": [4494.02, 1500.0],
+                "Obs": ["Férias", "APIP"],
+            }),
+        ),
+        num_rows="dynamic",
+        use_container_width=True,
+        key="rend",
+    )
+
     st.markdown("**Cotações de hotéis / pousadas**")
+    hot = st.data_editor(
+        tabela(
+            "f_hotel",
+            pd.DataFrame({
+                "Hotel": ["Lagoa Ecotawes"],
+                "Fonte": ["APP Booking"],
+                "Noites": [6],
+                "Diária": [636.96],
+                "Escolhido": [True],
+                "Obs": ["Meia pensão"],
+            }),
+        ),
+        num_rows="dynamic",
+        use_container_width=True,
+        key="hot",
+    )
 
-hot = st.data_editor(
-    tabela(
-        "f_rend",
-        pd.DataFrame({
-            "Fonte": ["Férias (1/3)", "Outros"],
-            "Data": ["2027-01-26", "2027-01-26"],
-            "Valor": [4494.02, 1500.0],
-            "Obs": ["Férias", "APIP"],
-        }),
-    ),
-    num_rows="dynamic",
-    use_container_width=True,
-    key="rend",
-)
+    st.markdown("**Passeios e outros gastos**")
+    gas = st.data_editor(
+        tabela(
+            "f_gasto",
+            pd.DataFrame({
+                "Tipo": ["Passeios", "Outros"],
+                "Descrição": ["Passeios e saídas", "Outros gastos"],
+                "Valor": [1220.0, 644.0],
+            }),
+        ),
+        num_rows="dynamic",
+        use_container_width=True,
+        key="gas",
+    )
 
-st.markdown("**Passeios e outros gastos**")    
-gas = st.data_editor(
-    tabela(
-        "f_rend",
-        pd.DataFrame({
-            "Fonte": ["Férias (1/3)", "Outros"],
-            "Data": ["2027-01-26", "2027-01-26"],
-            "Valor": [4494.02, 1500.0],
-            "Obs": ["Férias", "APIP"],
-        }),
-    ),
-    num_rows="dynamic",
-    use_container_width=True,
-    key="rend",
-)
+    if st.button("💾 Salvar planejamento"):
+        salvar_tabela("f_rend", rend)
+        salvar_tabela("f_hotel", hot)
+        salvar_tabela("f_gasto", gas)
+        st.success("Planejamento salvo!")
 
-if st.button("💾 Salvar planejamento"):
-        salvar_tabela("f_rend", rend); salvar_tabela("f_hotel", hot); salvar_tabela("f_gasto", gas); st.success("Salvo!")
-    tr = rend["Valor"].fillna(0).sum()
-    hosp = (hot[hot["Escolhido"]==True]["Noites"].fillna(0)*hot[hot["Escolhido"]==True]["Diária"].fillna(0)).sum()
-    tg = hosp + gas["Valor"].fillna(0).sum()
+    tr = pd.to_numeric(rend["Valor"], errors="coerce").fillna(0).sum()
+
+    hotel_escolhido = hot[hot["Escolhido"].fillna(False).eq(True)]
+    noites = pd.to_numeric(hotel_escolhido["Noites"], errors="coerce").fillna(0)
+    diaria = pd.to_numeric(hotel_escolhido["Diária"], errors="coerce").fillna(0)
+    hosp = (noites * diaria).sum()
+
+    gastos = pd.to_numeric(gas["Valor"], errors="coerce").fillna(0).sum()
+    tg = hosp + gastos
+
     m = st.columns(4)
-    m[0].metric("Rendimentos", brl(tr)); m[1].metric("Total de gastos", brl(tg))
-    m[2].metric("Saldo", brl(tr-tg)); m[3].metric("% comprometido", f"{tg/tr:.1%}" if tr else "0%")
-    st.success("Dentro do orçamento") if tr>=tg else st.error("Acima do orçamento")
+    m[0].metric("Rendimentos", brl(tr))
+    m[1].metric("Total de gastos", brl(tg))
+    m[2].metric("Saldo", brl(tr - tg))
+    m[3].metric("% comprometido", f"{tg / tr:.1%}" if tr else "0%")
+
+    if tr >= tg:
+        st.success("Dentro do orçamento")
+    else:
+        st.error("Acima do orçamento")
 
 with abas[7]:
     st.subheader("⚙ Cadastros (listas dos menus)")
