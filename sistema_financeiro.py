@@ -622,16 +622,7 @@ with abas[2]:
 
         ids = df["id"].tolist()
 
-        lancamento_id = st.selectbox(
-            "Selecione o lançamento",
-            ids,
-            format_func=lambda i: (
-                f"#{i} - "
-                f"{df.set_index('id').loc[i, 'descricao']} "
-                f"({brl(df.set_index('id').loc[i, 'total'])})"
-            ),
-            key="editar_lancamento_id",
-        )
+        
 st.markdown("### 🗑 Excluir lançamento")
 
 lancamento_excluir_id = st.selectbox(
@@ -659,6 +650,17 @@ if st.button("🗑 Excluir lançamento", key="botao_excluir_lancamento"):
         st.rerun()
     else:
         st.warning("Marque a confirmação antes de excluir.")
+
+     if len(df):
+    lancamento_id = st.selectbox(
+        "Selecione o lançamento",
+        df["id"].tolist(),
+        key="editar_lancamento_id",
+    )
+    registro = df.set_index("id").loc[lancamento_id]
+else:
+    st.info("Não há lançamentos cadastrados.")
+    st.stop()          
                
         registro = df.set_index("id").loc[lancamento_id]
 
