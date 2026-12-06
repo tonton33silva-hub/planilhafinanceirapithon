@@ -10,6 +10,16 @@ import streamlit as st
 import os
 from pathlib import Path
 
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS orcamento_categoria(
+            ano INTEGER NOT NULL,
+            mes INTEGER NOT NULL,
+            categoria TEXT NOT NULL,
+            valor REAL NOT NULL DEFAULT 0,
+            PRIMARY KEY (ano, mes, categoria)
+        )
+    """)
+
 DB = "financeiro.db"
 JUROS_MES = 0.025  # 2,5% ao mês (aba Cadastros)
 LIMITE_CARTAO = 9501.0
@@ -39,6 +49,90 @@ def _con():
       natureza TEXT,categoria TEXT,tipo TEXT,classe TEXT,vencimento TEXT,pagamento TEXT,valor REAL,
       forma TEXT,parcelas INTEGER,conta TEXT)""")
     return c
+           bas = st.tabs([
+    "📊 Dashboard", "➕ Novo Lançamento", "📋 Lançamentos",
+    "💳 Cartão Nubank", "🏦 Contas", "⏰ Vencimentos",
+    "🏖 Férias", "⚙ Cadastros", "💰 Orçamento mensal"
+])
+
+with abas[8]:
+    st.subheader("💰 Orçamento mensal por categoria")
+
+    anos_orc = sorted(
+        set(df["ano"].dropna().astype(int)) | {date.today().year}
+    ) if len(df) else [date.today().year]
+
+    col_ano, col_mes = st.columns(2)
+    ano_orc = col_ano.selectbox("Ano do orçamento", anos_orc)
+    mes_orc = col_mes.selectbox(
+        "Mês do orçamento",
+        range(1, 13),
+        format_func=lambda m: MESES[m - 1],
+        index=date.today().month - 1,
+    )
+
+    with con() as c:
+        salvos = pd.read_sql(
+            """SELECT categoria, valor FROM orcamento_categoria
+               WHERE ano=? AND mes=?""",
+            c,
+            params=(ano_orc, mes_orc),
+        )
+
+    valores = dict(zip(salvos["categoria"], salvos["valor"]))
+    categorias_orc = list(dict.fromkeys(CATEGORIAS))
+    ed_orc = pd.DataFrame({
+        "Categoria": categorias_orc,
+        "Orçamento mensal": [
+            float(valores.get(cat, 0)) for cat in categorias_orc
+        ],
+    })
+
+    ed_orc = st.data_editor(
+        ed_orc,
+        hide_index=True,
+        use_container_width=True,
+        disabled=["Categoria"],
+        column_config={
+            "Orçamento mensal": st.column_config.NumberColumn(
+                "Orçamento mensal (R$)", min_value=0, step=50.0
+            )
+        },
+        key="editor_orcamento_mensal",
+    )
+
+    if st.button("💾 Salvar orçamentos"):
+        with con() as c:
+            c.executemany(
+                """INSERT INTO orcamento_categoria (ano, mes, categoria, valor)
+                   VALUES (?, ?, ?, ?)
+                   ON CONFLICT (ano, mes, categoria)
+                   DO UPDATE SET valor=excluded.valor""",
+                [
+                    (ano_orc, mes_orc, row["Categoria"],
+                     float(row["Orçamento mensal"] or 0))
+                    for _, row in ed_orc.iterrows()
+                ],
+            )
+        st.success("Orçamentos salvos.")
+        st.rerun()
+
+    if len(df):
+        gastos_mes = df[
+            (df["natureza"] == "Despesa")
+            & (df["ano"] == ano_orc)
+            & (df["mes"] == mes_orc)
+        ].groupby("categoria")["valor"].sum()
+
+        resumo = ed_orc.copy()
+        resumo["Gasto no mês"] = (
+            resumo["Categoria"].map(gastos_mes).fillna(0)
+        )
+        resumo["Disponível"] = (
+            resumo["Orçamento mensal"] - resumo["Gasto no mês"]
+        )
+        st.markdown("#### Acompanhamento do mês")
+        st.dataframe(resumo, hide_index=True, use_container_width=True)
            
 if st.button("📤 Salvar no OneDrive"):
     pasta_onedrive = Path(
@@ -192,6 +286,13 @@ if len(f):
 
 abas = st.tabs(["📊 Dashboard","➕ Novo Lançamento","📋 Lançamentos","💳 Cartão Nubank","🏦 Contas","⏰ Vencimentos","🏖 Férias","⚙ Cadastros"])
 
+with st.form("novo"):
+    desc = st.text_input("Descrição *")
+    nat = st.selectbox("Natureza *", ["Despesa", "Receita"])
+    ...
+    if st.form_submit_button("💾 Salvar lançamento"):
+        ...
+
 with abas[0]:
     import plotly.graph_objects as go
     CORES = ["#22D3EE","#A78BFA","#34D399","#F472B6","#FBBF24","#60A5FA"]
@@ -276,13 +377,12 @@ with abas[0]:
 
 with abas[1]:
     st.subheader("Novo lançamento")
-    with st.form("novo", clear_on_submit=True):
         a, b, c3 = st.columns(3)
         d = a.date_input("Data do lançamento", date.today())
         desc = b.text_input("Descrição *")
         nat = c3.selectbox("Natureza *", ["Despesa","Receita"])
         cat2 = a.selectbox("Categoria *", CATEGORIAS)
-        val = b.number_input("Valor (R$) *", min_value=0.0, step=0.01)
+        val = st.number_input("Valor (R$) *", min_value=0.0, step=0.01))
         forma = c3.selectbox("Forma de pagamento *", FORMAS)
         parc = a.number_input("Parcelas", 1, 60, 1)
         venc = b.date_input("Vencimento", date.today())
@@ -290,7 +390,7 @@ with abas[1]:
         dpag = a.date_input("Data do pagamento", date.today())
         tipo = b.selectbox("Tipo de despesa", TIPOS); cls = c3.selectbox("Classificação", CLASSES)
         conta = a.selectbox("Conta bancária", ["—"]+CONTAS)
-        if st.form_submit_button("💾 Salvar lançamento"):
+        if st.button("💾 Salvar lançamento"):
             if not desc or val <= 0: st.error("Preencha descrição e valor.")
             else:
                 with con() as c:
