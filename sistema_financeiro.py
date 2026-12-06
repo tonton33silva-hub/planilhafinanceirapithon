@@ -408,6 +408,60 @@ with abas[8]:
         index=date.today().month - 1,
     )
 
+    if not CATEGORIAS:
+        st.warning("Cadastre pelo menos uma categoria na aba Cadastros.")
+    else:
+        categoria_orc = st.selectbox(
+            "Categoria",
+            CATEGORIAS,
+            key="categoria_orcamento",
+        )
+
+        with con() as c:
+            linha = c.execute(
+                """SELECT valor FROM orcamento_categoria
+                   WHERE ano=? AND mes=? AND categoria=?""",
+                (ano_orc, mes_orc, categoria_orc),
+            ).fetchone()
+
+        valor_atual = float(linha[0]) if linha else 0.0
+        valor_orc = st.number_input(
+            "Valor do orçamento (R$)",
+            min_value=0.0,
+            value=valor_atual,
+            step=0.01,
+            key=f"valor_orc_{ano_orc}_{mes_orc}_{categoria_orc}",
+        )
+
+        if st.button("💾 Salvar orçamento", key="salvar_orcamento"):
+            with con() as c:
+                c.execute(
+                    """INSERT INTO orcamento_categoria (ano, mes, categoria, valor)
+                       VALUES (?, ?, ?, ?)
+                       ON CONFLICT (ano, mes, categoria)
+                       DO UPDATE SET valor=excluded.valor""",
+                    (ano_orc, mes_orc, categoria_orc, valor_orc),
+                )
+            st.success(
+                f"Orçamento de {categoria_orc} salvo para "
+                f"{MESES[mes_orc - 1]} de {ano_orc}."
+            )
+            st.rerun()
+
+        with con() as c:
+            orcamentos = pd.read_sql(
+                """SELECT categoria AS Categoria, valor AS Orçamento
+                   FROM orcamento_categoria
+                   WHERE ano=? AND mes=?
+                   ORDER BY categoria""",
+                c,
+                params=(ano_orc, mes_orc),
+            )
+
+        if not orcamentos.empty:
+            st.markdown("#### Orçamentos cadastrados neste mês")
+            st.dataframe(orcamentos, use_container_width=True, hide_index=True)
+
 with abas[2]:
     st.subheader("Lançamentos")
     q = st.text_input("🔎 Buscar descrição")
