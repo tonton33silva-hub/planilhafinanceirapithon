@@ -254,34 +254,44 @@ with st.form("novo"):
 
 with abas[0]:
     import plotly.graph_objects as go
-  
-CORES = [
-    "#0066B3",
-    "#F28C28",
-    "#003B82",
-    "#005CA9",
-    "#34A853",
-    "#FFB65C",
+  with abas[0]:
+    import plotly.graph_objects as go
 
-def estilo(fig, h=240, titulo=""):
-    fig.update_layout(
-        template="plotly_white",
-        height=h,
-        margin=dict(l=8, r=8, t=38, b=8),
-        title=dict(text=titulo, font=dict(size=13, color="#4B1979")),
-        paper_bgcolor="#FFFFFF",
-        plot_bgcolor="#FFFFFF",
-        font=dict(size=10, color="#332B3A"),
-        legend=dict(orientation="h", y=-0.15, font=dict(size=9)),
-        colorway=CORES,
-    )
-    fig.update_xaxes(gridcolor="#EEE8F3")
-    fig.update_yaxes(gridcolor="#EEE8F3")
-    return fig
-           
+    CORES = [
+        "#0066B3",
+        "#F28C28",
+        "#003B82",
+        "#005CA9",
+        "#34A853",
+        "#FFB65C",
+    ]
 
-           
-    def mostrar(col, fig): col.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+    def estilo(fig, h=240, titulo=""):
+        fig.update_layout(
+            template="plotly_white",
+            height=h,
+            margin=dict(l=8, r=8, t=38, b=8),
+            title=dict(text=titulo, font=dict(size=13, color="#0066B3")),
+            paper_bgcolor="#FFFFFF",
+            plot_bgcolor="#FFFFFF",
+            font=dict(size=10, color="#332B3A"),
+            legend=dict(orientation="h", y=-0.15, font=dict(size=9)),
+            colorway=CORES,
+        )
+        fig.update_xaxes(gridcolor="#EEE8F3")
+        fig.update_yaxes(gridcolor="#EEE8F3")
+        return fig
+
+    def mostrar(col, fig):
+        col.plotly_chart(
+            fig,
+            use_container_width=True,
+            config={"displayModeBar": False},
+        )
+
+    # Continue aqui com o restante do código do dashboard,
+    # mantendo cada linha indentada com 4 espaços.
+
 
     d = f[f.natureza=="Despesa"] if len(f) else f
     rec = f.loc[f.natureza=="Receita","total"].sum() if len(f) else 0
