@@ -372,8 +372,8 @@ with abas[1]:
     desc = b.text_input("Descrição *")
     nat = c3.selectbox("Natureza *", ["Despesa", "Receita"])
     cat2 = a.selectbox("Categoria *", CATEGORIAS)
-    val = st.number_input("Valor (R$) *", min_value=0.0, step=0.01, format="%.2f"))
-
+    val = st.number_input("Valor (R$) *", min_value=0.0, step=0.01, format="%.2f")
+           
     if nat == "Despesa":
         with con() as c:
             linha = c.execute(
