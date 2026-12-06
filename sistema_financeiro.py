@@ -22,8 +22,8 @@ st.markdown("""
     color: #1F2937;
 }
 html, body, .stApp, .stApp * {
-    font-family: "Segoe UI", Arial, sans-serif !important;
-    font-size: 14px !important;
+    font-family: "Arial", Arial, sans-serif !important;
+    font-size: 16px !important;
 }
 h1, h2, h3 {
     color: #0066B3;
