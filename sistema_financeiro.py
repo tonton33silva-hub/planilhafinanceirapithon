@@ -802,8 +802,6 @@ with abas[2]:
                 st.rerun()
     else:
         st.info("Não há lançamentos cadastrados para editar ou excluir.")
-)
-^
 with abas[3]:
     st.subheader("Cartão Nubank")
     cart = df[(df.forma=="Cartão Nubank")] if len(df) else df
