@@ -600,7 +600,6 @@ with abas[8]:
         if not orcamentos.empty:
             st.markdown("#### Orçamentos cadastrados neste mês")
             st.dataframe(orcamentos, use_container_width=True, hide_index=True)
-
 with abas[2]:
     st.subheader("Lançamentos")
 
@@ -616,13 +615,12 @@ with abas[2]:
         use_container_width=True,
         hide_index=True,
     )
-           
-  else:
 
-SyntaxError: invalid syntax
-if len(df):
+    if len(df):
         st.markdown("### ✏️ Alterar lançamento")
         ids = df["id"].tolist()
+
+               
 
         lancamento_id = st.selectbox(
             "Selecione o lançamento para editar",
