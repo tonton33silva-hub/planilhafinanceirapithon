@@ -23,7 +23,7 @@ st.markdown("""
 }
 html, body, .stApp, .stApp * {
     font-family: "Segoe UI", Arial, sans-serif !important;
-    font-size: 12px !important;
+    font-size: 14px !important;
 }
 h1, h2, h3 {
     color: #0066B3;
