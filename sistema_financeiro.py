@@ -691,7 +691,10 @@ st.dataframe(
 
 # Aba Vencimentos
 st.dataframe(
-    formatar_moedas(p[["vencimento", "descricao", "total", "status"]], ["total"]),
+    formatar_moedas(
+        p[["vencimento", "descricao", "total", "status"]],
+        ["total"],
+    ),
     use_container_width=True,
     hide_index=True,
 )
