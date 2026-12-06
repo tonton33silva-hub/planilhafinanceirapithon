@@ -15,11 +15,35 @@ JUROS_MES = 0.025  # 2,5% ao mês (aba Cadastros)
 LIMITE_CARTAO = 9501.0
 st.set_page_config(page_title="Sistema Financeiro", page_icon="💠", layout="wide")
 st.markdown("""<style>
-.stApp{background:#0B1220;color:#E2E8F0}
-h1,h2,h3{color:#67E8F9}
-div[data-testid=stMetric]{background:#111827;border:1px solid #22D3EE55;border-radius:12px;padding:12px}
-div[data-testid=stMetricValue]{color:#22D3EE}
-.stButton>button{background:#0891B2;color:white;border:0;border-radius:8px}
+.stApp {
+    background: #F7F5FA;
+    color: #24202B;
+}
+h1, h2, h3 {
+    color: #4B1979;
+}
+div[data-testid="stMetric"] {
+    background: #FFFFFF;
+    border: 1px solid #E5D9F2;
+    border-radius: 12px;
+    padding: 12px;
+    box-shadow: 0 2px 8px #2B12300D;
+}
+div[data-testid="stMetricValue"] {
+    color: #820AD1;
+}
+.stButton > button {
+    background: #820AD1;
+    color: #FFFFFF;
+    border: 0;
+    border-radius: 8px;
+}
+.stButton > button:hover {
+    background: #6A00A8;
+    color: #FFFFFF;
+}
+
+
 </style>""", unsafe_allow_html=True)
 
 CATEGORIAS = ["Emprestimos","Moradia","Veiculos","Financiamentos","Despesas Obrigatorias","Despesas Ocasionais",
@@ -227,14 +251,26 @@ with st.form("novo"):
 
 with abas[0]:
     import plotly.graph_objects as go
-    CORES = ["#22D3EE","#A78BFA","#34D399","#F472B6","#FBBF24","#60A5FA"]
-    def estilo(fig, h=240, titulo=""):
-        fig.update_layout(template="plotly_dark", height=h, margin=dict(l=8,r=8,t=38,b=8),
-            title=dict(text=titulo, font=dict(size=13, color="#67E8F9")),
-            paper_bgcolor="#111827", plot_bgcolor="#111827", font=dict(size=10),
-            legend=dict(orientation="h", y=-0.15, font=dict(size=9)), colorway=CORES)
-        fig.update_xaxes(gridcolor="#1E293B"); fig.update_yaxes(gridcolor="#1E293B")
-        return fig
+  
+CORES = ["#820AD1", "#A855F7", "#C084FC", "#6B4EFF", "#34A853", "#F2994A"]
+def estilo(fig, h=240, titulo=""):
+    fig.update_layout(
+        template="plotly_white",
+        height=h,
+        margin=dict(l=8, r=8, t=38, b=8),
+        title=dict(text=titulo, font=dict(size=13, color="#4B1979")),
+        paper_bgcolor="#FFFFFF",
+        plot_bgcolor="#FFFFFF",
+        font=dict(size=10, color="#332B3A"),
+        legend=dict(orientation="h", y=-0.15, font=dict(size=9)),
+        colorway=CORES,
+    )
+    fig.update_xaxes(gridcolor="#EEE8F3")
+    fig.update_yaxes(gridcolor="#EEE8F3")
+    return fig
+           
+
+           
     def mostrar(col, fig): col.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
 
     d = f[f.natureza=="Despesa"] if len(f) else f
