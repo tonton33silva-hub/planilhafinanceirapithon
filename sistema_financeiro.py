@@ -14,32 +14,35 @@ DB = "financeiro.db"
 JUROS_MES = 0.025  # 2,5% ao mês (aba Cadastros)
 LIMITE_CARTAO = 9501.0
 st.set_page_config(page_title="Sistema Financeiro", page_icon="💠", layout="wide")
-st.markdown("""<style>
+
+st.markdown("""
+<style>
 .stApp {
-    background: #F7F5FA;
-    color: #24202B;
+    background: #F2F4F7;
+    color: #1F2937;
 }
 h1, h2, h3 {
-    color: #4B1979;
+    color: #0066B3;
 }
 div[data-testid="stMetric"] {
     background: #FFFFFF;
-    border: 1px solid #E5D9F2;
+    border: 1px solid #CCDCEB;
     border-radius: 12px;
     padding: 12px;
-    box-shadow: 0 2px 8px #2B12300D;
+    box-shadow: 0 2px 8px #003B8214;
 }
 div[data-testid="stMetricValue"] {
-    color: #820AD1;
+    color: #0066B3;
 }
 .stButton > button {
-    background: #820AD1;
+    background: #F28C28;
     color: #FFFFFF;
     border: 0;
     border-radius: 8px;
+    font-weight: 600;
 }
 .stButton > button:hover {
-    background: #6A00A8;
+    background: #DA7415;
     color: #FFFFFF;
 }
 
@@ -252,7 +255,14 @@ with st.form("novo"):
 with abas[0]:
     import plotly.graph_objects as go
   
-CORES = ["#820AD1", "#A855F7", "#C084FC", "#6B4EFF", "#34A853", "#F2994A"]
+CORES = [
+    "#0066B3",
+    "#F28C28",
+    "#003B82",
+    "#005CA9",
+    "#34A853",
+    "#FFB65C",
+
 def estilo(fig, h=240, titulo=""):
     fig.update_layout(
         template="plotly_white",
