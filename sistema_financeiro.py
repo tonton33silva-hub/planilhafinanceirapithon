@@ -530,7 +530,6 @@ with abas[1]:
             st.success("Lançamento salvo!")
             st.rerun()
 
-
 with abas[8]:
     st.subheader("💰 Orçamento mensal por categoria")
 
@@ -539,25 +538,23 @@ with abas[8]:
         key="salvar_orcamento",
     )
 
-    anos_orc = sorted(
-        set(df["ano"].dropna().astype(int)) | {date.today().year}
-    ) if len(df) else [date.today().year]
+    col_ano, col_mes = st.columns(2)
 
-  ol_ano, col_mes = st.columns(2)
-ano_orc = col_ano.number_input(
-    "Ano do orçamento",
-    min_value=1900,
-    max_value=9999,
-    value=date.today().year,
-    step=1,
-    key="ano_orc",
-)
-mes_orc = col_mes.selectbox(
-    "Mês do orçamento",
-    range(1, 13),
-    format_func=lambda m: MESES[m - 1],
-    index=date.today().month - 1,
-)
+    ano_orc = col_ano.number_input(
+        "Ano do orçamento",
+        min_value=1900,
+        max_value=9999,
+        value=date.today().year,
+        step=1,
+        key="ano_orc",
+    )
+
+    mes_orc = col_mes.selectbox(
+        "Mês do orçamento",
+        range(1, 13),
+        format_func=lambda m: MESES[m - 1],
+        index=date.today().month - 1,
+    )
 
     categoria_orc = st.selectbox("Categoria", CATEGORIAS)
 
@@ -590,23 +587,23 @@ mes_orc = col_mes.selectbox(
         st.success("Orçamento salvo!")
         st.rerun()
 
+    with con() as c:
+        orcamentos = pd.read_sql(
+            """SELECT categoria AS Categoria, valor AS Orçamento
+               FROM orcamento_categoria
+               WHERE ano=? AND mes=?
+               ORDER BY categoria""",
+            c,
+            params=(ano_orc, mes_orc),
+        )
+
+    if not orcamentos.empty:
+        st.markdown("#### Orçamentos cadastrados neste mês")
+        st.dataframe(orcamentos, use_container_width=True, hide_index=True)
 
 
-               
 
-        with con() as c:
-            orcamentos = pd.read_sql(
-                """SELECT categoria AS Categoria, valor AS Orçamento
-                   FROM orcamento_categoria
-                   WHERE ano=? AND mes=?
-                   ORDER BY categoria""",
-                c,
-                params=(ano_orc, mes_orc),
-            )
 
-        if not orcamentos.empty:
-            st.markdown("#### Orçamentos cadastrados neste mês")
-            st.dataframe(orcamentos, use_container_width=True, hide_index=True)
 with abas[2]:
     st.subheader("Lançamentos")
 
