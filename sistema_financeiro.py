@@ -930,10 +930,78 @@ with abas[6]:
 with abas[7]:
     st.subheader("⚙ Cadastros (listas dos menus)")
     cols = st.columns(4)
-    for col,(nome,padrao) in zip(cols,[("Categorias",CATEGORIAS),("Tipos",TIPOS),("Classes",CLASSES),("Formas",FORMAS)]):
+
+    listas = [
+        ("Naturezas", NATUREZAS),
+        ("Categorias", CATEGORIAS),
+        ("Tipos", TIPOS),
+        ("Classes", CLASSES),
+        ("Formas", FORMAS),
+        ("Contas", CONTAS),
+    ]
+
+    for col, (nome, padrao) in zip(cols, listas[:4]):
         with col:
-            ed = st.data_editor(pd.DataFrame({nome:padrao}), num_rows="dynamic", use_container_width=True, key="cad"+nome)
-            if st.button(f"Salvar {nome}", key="b"+nome):
+            ed = st.data_editor(
+                pd.DataFrame({nome: padrao}),
+                num_rows="dynamic",
+                use_container_width=True,
+                key="cad_" + nome,
+            )
+
+            if st.button(f"Salvar {nome}", key="b_" + nome):
+                itens = (
+                    ed[nome]
+                    .dropna()
+                    .astype(str)
+                    .str.strip()
+                )
+                itens = itens[itens.ne("")].drop_duplicates()
+
                 with con() as c:
-                    c.execute("DELETE FROM cad WHERE lista=?",(nome,))
-                    c.executemany("INSERT INTO cad VALUES(?,?)",[(nome,x) for x in ed[nome].dropna()])
+                    c.execute(
+                        "DELETE FROM cad WHERE lista=?",
+                        (nome,),
+                    )
+                    c.executemany(
+                        "INSERT INTO cad(lista, item) VALUES (?, ?)",
+                        [(nome, item) for item in itens],
+                    )
+
+                st.success(f"{nome} salva com sucesso!")
+                st.rerun()
+
+    # Naturezas, Contas e demais listas precisam ser exibidas
+    # em uma segunda linha, evitando telas com muitos campos:
+    cols2 = st.columns(2)
+
+    for col, (nome, padrao) in zip(cols2, listas[4:]):
+        with col:
+            ed = st.data_editor(
+                pd.DataFrame({nome: padrao}),
+                num_rows="dynamic",
+                use_container_width=True,
+                key="cad_" + nome,
+            )
+
+            if st.button(f"Salvar {nome}", key="b_" + nome):
+                itens = (
+                    ed[nome]
+                    .dropna()
+                    .astype(str)
+                    .str.strip()
+                )
+                itens = itens[itens.ne("")].drop_duplicates()
+
+                with con() as c:
+                    c.execute(
+                        "DELETE FROM cad WHERE lista=?",
+                        (nome,),
+                    )
+                    c.executemany(
+                        "INSERT INTO cad(lista, item) VALUES (?, ?)",
+                        [(nome, item) for item in itens],
+                    )
+
+                st.success(f"{nome} salva com sucesso!")
+                st.rerun()
