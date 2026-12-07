@@ -543,14 +543,21 @@ with abas[8]:
         set(df["ano"].dropna().astype(int)) | {date.today().year}
     ) if len(df) else [date.today().year]
 
-    col_ano, col_mes = st.columns(2)
-    ano_orc = col_ano.selectbox("Ano do orçamento", anos_orc)
-    mes_orc = col_mes.selectbox(
-        "Mês do orçamento",
-        range(1, 13),
-        format_func=lambda m: MESES[m - 1],
-        index=date.today().month - 1,
-    )
+  ol_ano, col_mes = st.columns(2)
+ano_orc = col_ano.number_input(
+    "Ano do orçamento",
+    min_value=1900,
+    max_value=9999,
+    value=date.today().year,
+    step=1,
+    key="ano_orc",
+)
+mes_orc = col_mes.selectbox(
+    "Mês do orçamento",
+    range(1, 13),
+    format_func=lambda m: MESES[m - 1],
+    index=date.today().month - 1,
+)
 
     categoria_orc = st.selectbox("Categoria", CATEGORIAS)
 
