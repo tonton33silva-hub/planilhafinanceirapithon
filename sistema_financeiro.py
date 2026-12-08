@@ -89,7 +89,8 @@ with st.sidebar:
     cat = st.selectbox("Categoria", ["Todos"]+cats)
     st.divider()
     up = st.file_uploader("Importar planilha (.xlsx)", type="xlsx")
-       if up and st.button("📥 Importar aba Lançamentos"):
+
+    if up and st.button("📥 Importar aba Lançamentos"):
         x = pd.read_excel(up, sheet_name="Lançamentos", header=3)
         m = {"Data Lançamento":"data","Descrição":"descricao","Natureza":"natureza","Categoria":"categoria",
              "Tipo de Despesa":"tipo","Classificação":"classe","Vencimento":"vencimento","Data Pagamento":"pagamento",
@@ -104,6 +105,7 @@ with st.sidebar:
         st.rerun()
 
 f = df.copy()
+
 if len(f):
     if ano != "Todos": f = f[f["ano"] == ano]
     if mes != "Todos": f = f[f["mes"] == mes]
