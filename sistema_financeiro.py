@@ -1,5 +1,4 @@
-# -*- coding: utf-8 -*-
-"""
+
 CONTROLE FINANCEIRO PESSOAL - versão Python
 Lê a planilha (aba Lançamentos + Cadastros), recalcula juros, atraso, status,
 orçamento, Nubank (faturas/limite) e contas bancárias, e gera um dashboard
