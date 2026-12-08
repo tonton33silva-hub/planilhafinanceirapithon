@@ -5,7 +5,7 @@ Lê a planilha (aba Lançamentos + Cadastros), recalcula juros, atraso, status,
 orçamento, Nubank (faturas/limite) e contas bancárias, e gera um dashboard
 interativo (HTML) com gráficos modernos + alertas inteligentes + previsão.
 
-Uso:  python controle_financeiro.py planilha.xlsx [--ano 2026] [--mes 11]
+Uso:  python sistema_financeiro.py planilha.xlsx --ano 2026 --mes 11
 Requer: pandas, numpy, openpyxl, plotly
 """
 import sys, argparse
@@ -182,7 +182,7 @@ def dashboard(d, orc, juros, cfg, ano, mes, hoje, saida="dashboard_financeiro.ht
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("xlsx"); ap.add_argument("--ano", type=int); ap.add_argument("--mes", type=int)
-    ap.add_argument("--saida", default="dashboard_financeiro.html")
+    ap.add_argument("--saida", default="ls -l dashboard_financeiro.html")
     a = ap.parse_args()
     lan, orc, juros, cfg = carregar(a.xlsx)
     d, hoje = preparar(lan, juros)
