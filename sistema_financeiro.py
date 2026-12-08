@@ -89,7 +89,7 @@ with st.sidebar:
     cat = st.selectbox("Categoria", ["Todos"]+cats)
     st.divider()
     up = st.file_uploader("Importar planilha (.xlsx)", type="xlsx")
-    if up and st.button("📥 Importar aba Lançamentos"):
+       if up and st.button("📥 Importar aba Lançamentos"):
         x = pd.read_excel(up, sheet_name="Lançamentos", header=3)
         m = {"Data Lançamento":"data","Descrição":"descricao","Natureza":"natureza","Categoria":"categoria",
              "Tipo de Despesa":"tipo","Classificação":"classe","Vencimento":"vencimento","Data Pagamento":"pagamento",
@@ -97,10 +97,11 @@ with st.sidebar:
         x = x[list(m)].rename(columns=m).dropna(subset=["descricao"])
         for col in ["data","vencimento","pagamento"]:
             x[col] = pd.to_datetime(x[col], errors="coerce").dt.strftime("%Y-%m-%d")
-         with con() as c:
+        with con() as c:
             c.execute("DELETE FROM lanc")
             x.to_sql("lanc", c, if_exists="append", index=False)
-        st.success(f"{len(x)} lançamentos importados."); st.rerun()
+        st.success(f"{len(x)} lançamentos importados.")
+        st.rerun()
 
 f = df.copy()
 if len(f):
