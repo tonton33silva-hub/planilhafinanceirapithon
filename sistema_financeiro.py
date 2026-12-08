@@ -91,7 +91,7 @@ with st.sidebar:
     up = st.file_uploader("Importar planilha (.xlsx)", type="xlsx")
 
     if up and st.button("📥 Importar abas"):
-      arquivo = pd.ExcelFile(up)
+        arquivo = pd.ExcelFile(up)
         x = pd.read_excel(arquivo, sheet_name="Lançamentos", header=3)
 
         aba_cad = next(
@@ -105,7 +105,8 @@ with st.sidebar:
                 f"Abas disponíveis: {', '.join(arquivo.sheet_names)}"
             )
             st.stop()
-)
+
+        cad = pd.read_excel(arquivo, sheet_name=aba_cad, header=3)
 
         m = {
             "Data Lançamento": "data",
