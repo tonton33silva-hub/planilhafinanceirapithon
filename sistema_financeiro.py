@@ -1,193 +1,301 @@
-
+"""Sistema Financeiro Pessoal - Streamlit + SQLite.
+Executar:  pip install streamlit pandas plotly openpyxl
+           streamlit run sistema_financeiro.py
 """
-CONTROLE FINANCEIRO PESSOAL - versão Python
-Lê a planilha (aba Lançamentos + Cadastros), recalcula juros, atraso, status,
-orçamento, Nubank (faturas/limite) e contas bancárias, e gera um dashboard
-interativo (HTML) com gráficos modernos + alertas inteligentes + previsão.
+import sqlite3
+from datetime import date
+import pandas as pd
+import plotly.express as px
+import streamlit as st
 
-Uso:  python sistema_financeiro.py planilha.xlsx --ano 2026 --mes 11
-Requer: pandas, numpy, openpyxl, plotly
-"""
-import sys, argparse
-import numpy as np, pandas as pd
-import plotly.graph_objects as go
-from plotly.subplots import make_subplots
+DB = "financeiro.db"
+JUROS_MES = 0.025  # 2,5% ao mês (aba Cadastros)
+LIMITE_CARTAO = 9501.0
+st.set_page_config(page_title="Sistema Financeiro", page_icon="💠", layout="wide")
+st.markdown("""<style>
+.stApp{background:#0B1220;color:#E2E8F0}
+h1,h2,h3{color:#67E8F9}
+div[data-testid=stMetric]{background:#111827;border:1px solid #22D3EE55;border-radius:12px;padding:12px}
+div[data-testid=stMetricValue]{color:#22D3EE}
+.stButton>button{background:#0891B2;color:white;border:0;border-radius:8px}
+</style>""", unsafe_allow_html=True)
 
-MESES = ["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"]
-COR = dict(rec="#10B981", desp="#EF4444", eco="#3B82F6", neutro="#64748B", alerta="#F59E0B")
-brl = lambda v: "R$ {:,.2f}".format(v).replace(",", "X").replace(".", ",").replace("X", ".")
+CATEGORIAS = ["Emprestimos","Moradia","Veiculos","Financiamentos","Despesas Obrigatorias","Despesas Ocasionais",
+ "Despesa Familiar","Salario","13 Salario","Plr","Fatura de Cartão Nubank","Despesas diversas Cartão Cred.",
+ "Vestimentas","Alimentação/Passeio","Outras Saidas","Outras Entradas","Treiler Joana"]
+TIPOS = ["Renda Fixa","Renda Variável"]
+CLASSES = ["Passivo Circulante","Passivo Não Circulante"]
+FORMAS = ["À vista","Cartão Nubank","Fiado"]
+CONTAS = ["CAIXA","NUBANK"]
 
-# ------------------------------------------------------------------ 1. LEITURA
-def carregar(caminho):
-    cad = pd.read_excel(caminho, sheet_name="Cadastros", header=2)
-    lan = pd.read_excel(caminho, sheet_name="Lançamentos", header=3)
-    lan = lan.loc[:, ~lan.columns.astype(str).str.startswith("Unnamed")]
-    juros = pd.to_numeric(cad.get("Juros ao mês (%)"), errors="coerce").dropna()
-    juros = float(juros.iloc[0]) if len(juros) else 0.025
-    juros = juros / 100 if juros > 1 else juros
-    orc = cad[["Categorias", "Orçamento Mensal (R$)"]].dropna(subset=["Categorias"])
-    orc["Categorias"] = orc["Categorias"].astype(str).str.strip()
-    orc = orc.set_index("Categorias")["Orçamento Mensal (R$)"].fillna(0)
-    cfg = {}
-    try:
-        nb = pd.read_excel(caminho, sheet_name="Nubank", header=None)
-        cfg = dict(limite=float(nb.iloc[4, 2]), fecha=int(nb.iloc[5, 2]), vence=int(nb.iloc[6, 2]))
-    except Exception:
-        cfg = dict(limite=9501.0, fecha=15, vence=19)
-    return lan, orc, juros, cfg
+def con():
+    return _con()
 
-# ------------------------------------------------------------------ 2. REGRAS
-def preparar(lan, juros, hoje=None):
-    hoje = pd.Timestamp(hoje or pd.Timestamp.today().normalize())
-    d = lan.copy()
-    for c in ["Data Lançamento", "Vencimento", "Data Pagamento"]:
-        d[c] = pd.to_datetime(d[c], errors="coerce", dayfirst=True)
-    d["Valor"] = pd.to_numeric(d["Valor"], errors="coerce")
-    d = d.dropna(subset=["Valor"]).copy()
-    d["Categoria"] = d["Categoria"].astype(str).str.strip()
-    ref = d["Data Pagamento"].fillna(hoje)
-    atraso = (ref - d["Vencimento"]).dt.days.clip(lower=0).fillna(0)
-    d["Dias de Atraso"] = atraso
-    d["Juros"] = np.where(d["Natureza"].eq("Despesa"), d["Valor"] * juros / 30 * atraso, 0.0)
-    d["Total"] = d["Valor"] + d["Juros"]
-    d["Status"] = np.select(
-        [d["Data Pagamento"].notna(), d["Vencimento"] < hoje],
-        ["Pago", "Atrasado"], "A vencer")
-    d["Ano"] = d["Vencimento"].dt.year.fillna(d["Data Lançamento"].dt.year)
-    d["Mês"] = d["Vencimento"].dt.month.fillna(d["Data Lançamento"].dt.month)
-    return d, hoje
+def _con():
+    c = sqlite3.connect(DB)
+    c.execute("""CREATE TABLE IF NOT EXISTS lanc(id INTEGER PRIMARY KEY AUTOINCREMENT,data TEXT,descricao TEXT,
+      natureza TEXT,categoria TEXT,tipo TEXT,classe TEXT,vencimento TEXT,pagamento TEXT,valor REAL,
+      forma TEXT,parcelas INTEGER,conta TEXT)""")
+    return c
 
-def resumo_mensal(d, ano):
-    x = d[d["Ano"] == ano]
-    r = x[x.Natureza == "Receita"].groupby("Mês")["Total"].sum().reindex(range(1, 13), fill_value=0)
-    s = x[x.Natureza == "Despesa"].groupby("Mês")["Total"].sum().reindex(range(1, 13), fill_value=0)
-    m = pd.DataFrame({"Mês": MESES, "Receitas": r.values, "Despesas": s.values})
-    m["Economia"] = m.Receitas - m.Despesas
-    m["Acumulada"] = m.Economia.cumsum()
-    return m
+def lista(nome, padrao):
+    with con() as c:
+        c.execute("CREATE TABLE IF NOT EXISTS cad(lista TEXT, item TEXT)")
+        r = [x[0] for x in c.execute("SELECT item FROM cad WHERE lista=? ORDER BY rowid",(nome,))]
+    return r or padrao
+CATEGORIAS = lista("Categorias", CATEGORIAS); TIPOS = lista("Tipos", TIPOS)
+CLASSES = lista("Classes", CLASSES); FORMAS = lista("Formas", FORMAS)
 
-def previsao(m, mes_atual):
-    """Projeção simples (tendência linear sobre os meses com movimento)."""
-    h = m[(m.index < mes_atual) & ((m.Receitas > 0) | (m.Despesas > 0))]
-    if len(h) < 2:
-        return None
-    x = np.arange(len(h))
-    p = np.polyfit(x, h.Despesas.values, 1)
-    return [max(0, p[0] * (len(h) + i) + p[1]) for i in range(3)]
+def tabela(nome, padrao):
+    with con() as c:
+        try: return pd.read_sql(f"SELECT * FROM {nome}", c)
+        except Exception: return padrao
 
-def alertas(d, orc, juros, ano, mes, cfg, nub_usado):
-    al = []
-    atr = d[d.Status == "Atrasado"]
-    if len(atr):
-        al.append(f"⚠️ {len(atr)} conta(s) em atraso — juros acumulados {brl(atr.Juros.sum())}")
-    x = d[(d.Ano == ano) & (d.Mês == mes) & (d.Natureza == "Despesa")]
-    g = x.groupby("Categoria")["Total"].sum()
-    for cat, v in g.items():
-        b = orc.get(cat, 0)
-        if b > 0 and v > b:
-            al.append(f"🔴 {cat}: {brl(v)} gasto vs orçamento {brl(b)} (+{(v/b-1):.0%})")
-    uso = nub_usado / cfg["limite"]
-    if uso > .8:
-        al.append(f"💳 Nubank com {uso:.0%} do limite usado ({brl(nub_usado)} de {brl(cfg['limite'])})")
-    sem = d[(d["Data Pagamento"].notna()) & (d.get("Origem/Destino da Conta").isna()) &
-            (d["Forma de Pagamento"].ne("Cartão Nubank"))] if "Origem/Destino da Conta" in d else []
-    if len(sem):
-        al.append(f"🏦 {len(sem)} lançamento(s) liquidado(s) sem conta bancária")
-    return al or ["✔ Sem alertas."]
+def salvar_tabela(nome, d):
+    with con() as c: d.to_sql(nome, c, if_exists="replace", index=False)
 
-def nubank(d, cfg, hoje):
-    c = d[d["Forma de Pagamento"].astype(str).str.contains("Nubank", na=False)].copy()
-    c["Fatura"] = c["Data Lançamento"].dt.to_period("M")
-    c.loc[c["Data Lançamento"].dt.day > cfg["fecha"], "Fatura"] += 1
-    f = c.groupby("Fatura")["Valor"].sum().sort_index()
-    aberto = f[f.index >= hoje.to_period("M")]
-    return f, float(aberto.sum())
+def carregar():
+    with con() as c:
+        df = pd.read_sql("SELECT * FROM lanc", c)
+    for col in ["data","vencimento","pagamento"]:
+        df[col] = pd.to_datetime(df[col], errors="coerce")
+    hoje = pd.Timestamp(date.today())
+    atraso = (hoje - df["vencimento"]).dt.days.clip(lower=0).where(df["pagamento"].isna(), 0).fillna(0)
+    df["dias_atraso"] = atraso
+    df["juros"] = (df["valor"] * JUROS_MES / 30 * atraso).where(df["natureza"] == "Despesa", 0).round(2)
+    df["total"] = df["valor"] + df["juros"]
+    def status(r):
+        if pd.notna(r.pagamento): return "Pago"
+        if pd.isna(r.vencimento): return "Em aberto"
+        if r.vencimento < hoje: return "Atrasado"
+        if (r.vencimento - hoje).days <= 7: return "Vence em 7 dias"
+        return "Em aberto"
+    df["status"] = df.apply(status, axis=1) if len(df) else []
+    df["ano"] = df["data"].dt.year; df["mes"] = df["data"].dt.month
+    return df
 
-def bancos(d, ano):
-    p = d[(d["Data Pagamento"].notna()) & (d["Data Pagamento"].dt.year == ano)]
-    p = p[~p["Forma de Pagamento"].astype(str).str.contains("Nubank", na=False) | p["Categoria"].str.contains("CREDITO", na=False)]
-    col = "Origem/Destino da Conta"
-    p = p.assign(Conta=p[col].fillna("Sem conta") if col in p else "Sem conta")
-    p["Fluxo"] = np.where(p.Natureza == "Receita", p.Valor, -p.Valor)
-    p["Mês"] = p["Data Pagamento"].dt.month
-    return p.pivot_table(index="Mês", columns="Conta", values="Fluxo", aggfunc="sum", fill_value=0).reindex(range(1, 13), fill_value=0)
+def brl(v): return f"R$ {v:,.2f}".replace(",","X").replace(".",",").replace("X",".")
 
-# ------------------------------------------------------------------ 3. GRÁFICOS
-def dashboard(d, orc, juros, cfg, ano, mes, hoje, saida="dashboard_financeiro.html"):
-    m = resumo_mensal(d, ano)
-    f, nub_aberto = nubank(d, cfg, hoje)
-    usado = float(d[d["Forma de Pagamento"].astype(str).str.contains("Nubank", na=False)]["Valor"].sum())
-    al = alertas(d, orc, juros, ano, mes, cfg, usado)
-    rec, des = m.Receitas.sum(), m.Despesas.sum()
-    taxa = (rec - des) / rec if rec else 0
-    ano_d = d[(d.Ano == ano) & (d.Natureza == "Despesa")]
-    prev = previsao(m.reset_index(drop=True).set_axis(range(1, 13)), mes)
+st.title("💠 SISTEMA FINANCEIRO")
+df = carregar()
+with st.sidebar:
+    st.header("Filtros")
+    MESES = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"]
+    anos = sorted(set(df["ano"].dropna().astype(int)) | {date.today().year}) if len(df) else [date.today().year]
+    ano = st.selectbox("Ano", ["Todos"]+anos, index=anos.index(date.today().year)+1)
+    mes_nome = st.selectbox("Mês", ["Todos"]+MESES)
+    mes = "Todos" if mes_nome == "Todos" else MESES.index(mes_nome)+1
+    cats = sorted({c.strip() for c in CATEGORIAS} | ({c.strip() for c in df["categoria"].dropna()} if len(df) else set()))
+    cat = st.selectbox("Categoria", ["Todos"]+cats)
+    st.divider()
+    up = st.file_uploader("Importar planilha (.xlsx)", type="xlsx")
+    if up and st.button("📥 Importar aba Lançamentos"):
+        x = pd.read_excel(up, sheet_name="Lançamentos", header=3)
+        m = {"Data Lançamento":"data","Descrição":"descricao","Natureza":"natureza","Categoria":"categoria",
+             "Tipo de Despesa":"tipo","Classificação":"classe","Vencimento":"vencimento","Data Pagamento":"pagamento",
+             "Valor":"valor","Forma de Pagamento":"forma","Parcelas":"parcelas","Origem/Destino da Conta":"conta"}
+        x = x[list(m)].rename(columns=m).dropna(subset=["descricao"])
+        for col in ["data","vencimento","pagamento"]:
+            x[col] = pd.to_datetime(x[col], errors="coerce").dt.strftime("%Y-%m-%d")
+        with con() as c: x.to_sql("lanc", c, if_exists="append", index=False)
+        st.success(f"{len(x)} lançamentos importados."); st.rerun()
 
-    fig = make_subplots(
-        rows=4, cols=2, vertical_spacing=.08, horizontal_spacing=.08,
-        specs=[[{"type": "indicator"}, {"type": "indicator"}],
-               [{"colspan": 2, "secondary_y": True}, None],
-               [{"type": "bar"}, {"type": "domain"}],
-               [{"type": "bar"}, {"type": "xy"}]],
-        subplot_titles=("", "", "Evolução mensal e economia acumulada", "",
-                        "Top 10 despesas por categoria", "Tipo de despesa",
-                        "Orçamento x realizado (mês selecionado)", "Faturas do Nubank"))
+f = df.copy()
+if len(f):
+    if ano != "Todos": f = f[f["ano"] == ano]
+    if mes != "Todos": f = f[f["mes"] == mes]
+    if cat != "Todos": f = f[f["categoria"].str.strip() == cat]
 
-    # KPIs
-    fig.add_trace(go.Indicator(mode="number+delta", value=rec, title="Receitas",
-        number=dict(prefix="R$ ", valueformat=",.0f", font=dict(color=COR["rec"]))), 1, 1)
-    fig.add_trace(go.Indicator(mode="number", value=des, title="Despesas",
-        number=dict(prefix="R$ ", valueformat=",.0f", font=dict(color=COR["desp"]))), 1, 2)
+abas = st.tabs(["📊 Dashboard","➕ Novo Lançamento","📋 Lançamentos","💳 Cartão Nubank","🏦 Contas","⏰ Vencimentos","🏖 Férias","⚙ Cadastros"])
 
-    # Evolução
-    fig.add_trace(go.Bar(x=m.Mês, y=m.Receitas, name="Receitas", marker_color=COR["rec"]), 2, 1)
-    fig.add_trace(go.Bar(x=m.Mês, y=m.Despesas, name="Despesas", marker_color=COR["desp"]), 2, 1)
-    fig.add_trace(go.Scatter(x=m.Mês, y=m.Acumulada, name="Economia acumulada", mode="lines+markers",
-        line=dict(color=COR["eco"], width=3), fill="tozeroy", fillcolor="rgba(59,130,246,.12)"), 2, 1, secondary_y=True)
-    if prev:
-        nx = [MESES[(mes - 1 + i) % 12] for i in range(3)]
-        fig.add_trace(go.Scatter(x=nx, y=prev, name="Previsão despesas", mode="lines+markers",
-            line=dict(color=COR["alerta"], dash="dot")), 2, 1)
+with abas[0]:
+    import plotly.graph_objects as go
+    CORES = ["#22D3EE","#A78BFA","#34D399","#F472B6","#FBBF24","#60A5FA"]
+    def estilo(fig, h=240, titulo=""):
+        fig.update_layout(template="plotly_dark", height=h, margin=dict(l=8,r=8,t=38,b=8),
+            title=dict(text=titulo, font=dict(size=13, color="#67E8F9")),
+            paper_bgcolor="#111827", plot_bgcolor="#111827", font=dict(size=10),
+            legend=dict(orientation="h", y=-0.15, font=dict(size=9)), colorway=CORES)
+        fig.update_xaxes(gridcolor="#1E293B"); fig.update_yaxes(gridcolor="#1E293B")
+        return fig
+    def mostrar(col, fig): col.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
 
-    # Top 10
-    top = ano_d.groupby("Categoria")["Total"].sum().nlargest(10).sort_values()
-    fig.add_trace(go.Bar(x=top.values, y=top.index, orientation="h", marker_color=COR["desp"],
-        text=[brl(v) for v in top.values], textposition="auto", showlegend=False), 3, 1)
-    tp = ano_d.assign(Tipo=ano_d["Tipo de Despesa"].fillna("Não informado")).groupby("Tipo")["Total"].sum()
-    fig.add_trace(go.Pie(labels=tp.index, values=tp.values, hole=.6, showlegend=False), 3, 2)
+    d = f[f.natureza=="Despesa"] if len(f) else f
+    rec = f.loc[f.natureza=="Receita","total"].sum() if len(f) else 0
+    des = d["total"].sum() if len(f) else 0
+    eco = rec-des
+    atras = f[f.status=="Atrasado"] if len(f) else f
+    v7 = f[f.status=="Vence em 7 dias"] if len(f) else f
+    cart = df[(df.forma=="Cartão Nubank") & df.pagamento.isna()] if len(df) else df
+    uso = (cart["valor"].sum()/LIMITE_CARTAO) if len(cart) else 0
 
-    # Orçamento x realizado
-    mm = d[(d.Ano == ano) & (d.Mês == mes) & (d.Natureza == "Despesa")].groupby("Categoria")["Total"].sum()
-    cats = sorted(set(mm.index) | set(orc[orc > 0].index))
-    real = [mm.get(c, 0) for c in cats]; bud = [orc.get(c, 0) for c in cats]
-    fig.add_trace(go.Bar(x=cats, y=bud, name="Orçado", marker_color="#CBD5E1"), 4, 1)
-    fig.add_trace(go.Bar(x=cats, y=real, name="Realizado",
-        marker_color=[COR["desp"] if r > b > 0 else COR["rec"] for r, b in zip(real, bud)]), 4, 1)
+    c = st.columns(6)
+    c[0].metric("Receitas", brl(rec)); c[1].metric("Despesas", brl(des))
+    c[2].metric("Economia", brl(eco), delta=f"{eco/rec:.1%}" if rec else None)
+    c[3].metric("Juros pagos", brl(f["juros"].sum() if len(f) else 0))
+    c[4].metric("Em atraso", len(atras), delta=brl(atras["total"].sum()) if len(atras) else None, delta_color="inverse")
+    c[5].metric("Uso do cartão", f"{uso:.0%}")
 
-    # Nubank
-    fig.add_trace(go.Bar(x=[str(i) for i in f.index], y=f.values, marker_color="#8A05BE",
-        name="Fatura", showlegend=False), 4, 2)
+    st.markdown("#### 🔔 Avisos")
+    av = []
+    if eco < 0: av.append(("error", f"Despesas maiores que receitas em {brl(-eco)}."))
+    if len(atras): av.append(("error", f"{len(atras)} conta(s) em atraso somando {brl(atras['total'].sum())}."))
+    if len(v7): av.append(("warning", f"{len(v7)} conta(s) vencem em até 7 dias: {brl(v7['total'].sum())}."))
+    if uso >= .8: av.append(("warning", f"Cartão Nubank com {uso:.0%} do limite usado."))
+    if len(f) and f["juros"].sum() > 0: av.append(("warning", f"Você já pagou/deve {brl(f['juros'].sum())} em juros por atraso."))
+    if len(d) and des > 0:
+        tc = d.groupby("categoria")["total"].sum().nlargest(1)
+        if tc.iloc[0]/des > .3: av.append(("info", f"A categoria '{tc.index[0].strip()}' concentra {tc.iloc[0]/des:.0%} das despesas."))
+    if len(df) and df.pagamento.notna().any() and (df.pagamento.notna() & df.conta.isna()).any():
+        av.append(("info", f"{int((df.pagamento.notna() & df.conta.isna()).sum())} lançamento(s) pagos sem conta bancária informada."))
+    if not av: av.append(("success", "Sem alertas. Tudo em ordem."))
+    ac = st.columns(min(len(av), 3))
+    for k,(tp,msg) in enumerate(av):
+        getattr(ac[k % len(ac)], tp)(msg)
 
-    fig.update_layout(template="plotly_white", height=1500, barmode="group",
-        font=dict(family="Segoe UI, Arial", size=13), margin=dict(t=170, l=40, r=40, b=40),
-        title=dict(text=f"<b>DASHBOARD FINANCEIRO {ano}</b> · Poupança {taxa:.1%} · "
-                        f"Juros pagos {brl(d[d.Ano==ano].Juros.sum())} · Fatura aberta {brl(nub_aberto)}", x=.01),
-        legend=dict(orientation="h", y=1.0))
-    fig.add_annotation(xref="paper", yref="paper", x=0, y=1.085, showarrow=False, align="left",
-        text="<br>".join(al[:6]), font=dict(size=12, color="#B45309"))
-    fig.write_html(saida, include_plotlyjs="cdn")
-    return saida, al
+    if len(f):
+        g = f.groupby(["mes","natureza"])["total"].sum().reset_index()
+        r1 = st.columns(3)
+        mostrar(r1[0], estilo(px.bar(g, x="mes", y="total", color="natureza", barmode="group",
+            color_discrete_map={"Receita":"#34D399","Despesa":"#F472B6"}), titulo="Receitas x Despesas"))
+        m = g.pivot(index="mes", columns="natureza", values="total").fillna(0)
+        m["eco"] = m.get("Receita",0) - m.get("Despesa",0); m["acum"] = m["eco"].cumsum()
+        fa = go.Figure(go.Scatter(x=m.index, y=m["acum"], fill="tozeroy", line=dict(color="#22D3EE", width=2)))
+        mostrar(r1[1], estilo(fa, titulo="Economia acumulada"))
+        top = d.groupby("categoria")["total"].sum().nlargest(8).reset_index(); top["categoria"] = top["categoria"].str.strip()
+        mostrar(r1[2], estilo(px.bar(top.iloc[::-1], x="total", y="categoria", orientation="h",
+            color_discrete_sequence=["#22D3EE"]), titulo="Top categorias"))
 
-# ------------------------------------------------------------------ 4. MAIN
-if __name__ == "__main__":
-    ap = argparse.ArgumentParser()
-    ap.add_argument("xlsx"); ap.add_argument("--ano", type=int); ap.add_argument("--mes", type=int)
-    ap.add_argument("--saida", default="ls -l dashboard_financeiro.html")
-    a = ap.parse_args()
-    lan, orc, juros, cfg = carregar(a.xlsx)
-    d, hoje = preparar(lan, juros)
-    ano = a.ano or int(hoje.year); mes = a.mes or int(hoje.month)
-    arq, al = dashboard(d, orc, juros, cfg, ano, mes, hoje, a.saida)
-    print("Gerado:", arq); print("\n".join(al))
-    m = resumo_mensal(d, ano); print(m.round(2).to_string(index=False))
-    print(bancos(d, ano).round(2))
+        r2 = st.columns(4)
+        for col,(campo,tit) in zip(r2,[("status","Por status"),("classe","Classificação"),("tipo","Tipo de despesa"),("forma","Forma de pagamento")]):
+            x = d.groupby(campo)["total"].sum().reset_index()
+            if len(x): mostrar(col, estilo(px.pie(x, names=campo, values="total", hole=.6), h=230, titulo=tit))
+
+        r3 = st.columns(4)
+        gg = go.Figure(go.Indicator(mode="gauge+number", value=min(uso,1.5)*100, number=dict(suffix="%"),
+            gauge=dict(axis=dict(range=[0,100]), bar=dict(color="#A78BFA"),
+                steps=[dict(range=[0,60],color="#064E3B"),dict(range=[60,80],color="#78350F"),dict(range=[80,100],color="#7F1D1D")])))
+        mostrar(r3[0], estilo(gg, h=230, titulo="Limite do cartão"))
+        gp = go.Figure(go.Indicator(mode="gauge+number", value=(des/rec*100) if rec else 0, number=dict(suffix="%"),
+            gauge=dict(axis=dict(range=[0,150]), bar=dict(color="#F472B6"),
+                steps=[dict(range=[0,80],color="#064E3B"),dict(range=[80,100],color="#78350F"),dict(range=[100,150],color="#7F1D1D")])))
+        mostrar(r3[1], estilo(gp, h=230, titulo="Despesa / Receita"))
+        ab = d[d.pagamento.isna()].dropna(subset=["vencimento"]).copy()
+        if len(ab):
+            ab["sem"] = ab["vencimento"].dt.to_period("W").dt.start_time
+            w = ab.groupby("sem")["total"].sum().reset_index()
+            mostrar(r3[2], estilo(px.bar(w, x="sem", y="total", color_discrete_sequence=["#FBBF24"]), h=230, titulo="A pagar por semana"))
+        dd = d.groupby("data")["total"].sum().reset_index()
+        mostrar(r3[3], estilo(px.line(dd, x="data", y="total", color_discrete_sequence=["#F472B6"]), h=230, titulo="Gasto diário"))
+    else:
+        st.info("Sem dados. Importe a planilha na barra lateral ou crie um lançamento.")
+
+with abas[1]:
+    st.subheader("Novo lançamento")
+    with st.form("novo", clear_on_submit=True):
+        a, b, c3 = st.columns(3)
+        d = a.date_input("Data do lançamento", date.today())
+        desc = b.text_input("Descrição *")
+        nat = c3.selectbox("Natureza *", ["Despesa","Receita"])
+        cat2 = a.selectbox("Categoria *", CATEGORIAS)
+        val = b.number_input("Valor (R$) *", min_value=0.0, step=0.01)
+        forma = c3.selectbox("Forma de pagamento *", FORMAS)
+        parc = a.number_input("Parcelas", 1, 60, 1)
+        venc = b.date_input("Vencimento", date.today())
+        pago = c3.checkbox("Já pago?")
+        dpag = a.date_input("Data do pagamento", date.today())
+        tipo = b.selectbox("Tipo de despesa", TIPOS); cls = c3.selectbox("Classificação", CLASSES)
+        conta = a.selectbox("Conta bancária", ["—"]+CONTAS)
+        if st.form_submit_button("💾 Salvar lançamento"):
+            if not desc or val <= 0: st.error("Preencha descrição e valor.")
+            else:
+                with con() as c:
+                    c.execute("INSERT INTO lanc(data,descricao,natureza,categoria,tipo,classe,vencimento,pagamento,valor,forma,parcelas,conta) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                      (str(d),desc,nat,cat2,tipo if nat=="Despesa" else None,cls if nat=="Despesa" else None,str(venc),str(dpag) if pago else None,val,forma,int(parc),None if conta=="—" else conta))
+                st.success("Lançamento salvo!"); st.rerun()
+
+with abas[2]:
+    st.subheader("Lançamentos")
+    q = st.text_input("🔎 Buscar descrição")
+    v = f[f.descricao.str.contains(q, case=False, na=False)] if (q and len(f)) else f
+    st.dataframe(v.drop(columns=["ano","mes"], errors="ignore"), use_container_width=True, hide_index=True)
+    ab = df[df.pagamento.isna()] if len(df) else df
+    if len(ab):
+        sel = st.selectbox("Registrar pagamento de:", ab["id"], format_func=lambda i: f"#{i} - {ab.set_index('id').loc[i,'descricao']} ({brl(ab.set_index('id').loc[i,'total'])})")
+        if st.button("✅ Registrar pagamento hoje"):
+            with con() as c: c.execute("UPDATE lanc SET pagamento=? WHERE id=?", (str(date.today()), int(sel)))
+            st.rerun()
+    ex = st.selectbox("Excluir lançamento:", df["id"] if len(df) else [])
+    if len(df) and st.button("🗑 Excluir"):
+        with con() as c: c.execute("DELETE FROM lanc WHERE id=?", (int(ex),))
+        st.rerun()
+    st.download_button("⬇ Exportar CSV", f.to_csv(index=False).encode(), "lancamentos.csv")
+
+with abas[3]:
+    st.subheader("Cartão Nubank")
+    cart = df[(df.forma=="Cartão Nubank")] if len(df) else df
+    usado = cart[cart.pagamento.isna()]["valor"].sum() if len(cart) else 0
+    c = st.columns(4)
+    c[0].metric("Limite total", brl(LIMITE_CARTAO)); c[1].metric("Utilizado", brl(usado))
+    c[2].metric("Disponível", brl(LIMITE_CARTAO-usado)); c[3].metric("% do limite", f"{usado/LIMITE_CARTAO:.1%}")
+    st.progress(min(usado/LIMITE_CARTAO, 1.0))
+    if len(cart):
+        cart = cart.assign(fatura=cart["vencimento"].dt.to_period("M").astype(str))
+        fa = cart.groupby("fatura")["valor"].sum().reset_index()
+        st.plotly_chart(px.bar(fa, x="fatura", y="valor", template="plotly_dark", title="Faturas", color_discrete_sequence=["#A78BFA"]), use_container_width=True)
+        st.dataframe(cart[["data","descricao","categoria","valor","parcelas","vencimento","status"]], use_container_width=True, hide_index=True)
+
+with abas[4]:
+    st.subheader("Contas bancárias (fluxo realizado)")
+    pg = df[df.pagamento.notna() & df.conta.notna()] if len(df) else df
+    if len(pg):
+        r = pg.assign(ent=pg.valor.where(pg.natureza=="Receita",0), sai=pg.valor.where(pg.natureza=="Despesa",0)).groupby("conta")[["ent","sai"]].sum()
+        r["líquido"] = r.ent-r.sai
+        r.loc["Consolidado"] = r.sum()
+        st.dataframe(r.rename(columns={"ent":"Entradas","sai":"Saídas"}).map(brl), use_container_width=True)
+    else: st.info("Nenhum lançamento pago com conta informada.")
+    st.caption(f"Pagos sem conta: {int((df.pagamento.notna() & df.conta.isna()).sum()) if len(df) else 0}")
+
+with abas[5]:
+    st.subheader("Próximos vencimentos (não pagos)")
+    p = df[df.pagamento.isna() & (df.natureza=="Despesa")].sort_values("vencimento") if len(df) else df
+    if len(p):
+        st.dataframe(p[["vencimento","descricao","total","status"]].style.apply(
+            lambda s: ["background-color:#7F1D1D" if x=="Atrasado" else "background-color:#78350F" if x=="Vence em 7 dias" else "" for x in s], subset=["status"]),
+            use_container_width=True, hide_index=True)
+        st.metric("Total a pagar", brl(p.total.sum()))
+
+with abas[6]:
+    st.subheader("🏖 Férias - planejamento da viagem")
+    a, b, c3, d4 = st.columns(4)
+    destino = a.text_input("Destino", "Caldas Novas - GO")
+    ida = b.date_input("Data de ida", date(2027,1,25)); volta = c3.date_input("Data de volta", date(2027,1,31))
+    adultos = d4.number_input("Adultos", 0, 20, 2); criancas = d4.number_input("Crianças", 0, 20, 2)
+    st.caption(f"Noites: {(volta-ida).days}")
+    st.markdown("**Rendimentos que vou receber**")
+    rend = st.data_editor(tabela("f_rend", pd.DataFrame({"Fonte":["Férias (1/3)","Outros"],"Data":["2027-01-26"]*2,"Valor":[4494.02,1500.0],"Obs":["ferias","APIP"]})), num_rows="dynamic", use_container_width=True, key="rend")
+    st.markdown("**Cotações de hotéis / pousadas**")
+    hot = st.data_editor(tabela("f_hotel", pd.DataFrame({"Hotel":["Lagoa Ecotawes"],"Fonte":["APP Booking"],"Noites":[6],"Diária":[636.96],"Escolhido":[True],"Obs":["Meia pensão"]})), num_rows="dynamic", use_container_width=True, key="hot")
+    st.markdown("**Passeios e outros gastos**")
+    gas = st.data_editor(tabela("f_gasto", pd.DataFrame({"Tipo":["Passeios","Outros"],"Descrição":["Passeios e saídas","Outros gastos"],"Valor":[1220.0,644.0]})), num_rows="dynamic", use_container_width=True, key="gas")
+    if st.button("💾 Salvar planejamento"):
+        salvar_tabela("f_rend", rend); salvar_tabela("f_hotel", hot); salvar_tabela("f_gasto", gas); st.success("Salvo!")
+    tr = rend["Valor"].fillna(0).sum()
+    hosp = (hot[hot["Escolhido"]==True]["Noites"].fillna(0)*hot[hot["Escolhido"]==True]["Diária"].fillna(0)).sum()
+    tg = hosp + gas["Valor"].fillna(0).sum()
+    m = st.columns(4)
+    m[0].metric("Rendimentos", brl(tr)); m[1].metric("Total de gastos", brl(tg))
+    m[2].metric("Saldo", brl(tr-tg)); m[3].metric("% comprometido", f"{tg/tr:.1%}" if tr else "0%")
+    st.success("Dentro do orçamento") if tr>=tg else st.error("Acima do orçamento")
+
+with abas[7]:
+    st.subheader("⚙ Cadastros (listas dos menus)")
+    cols = st.columns(4)
+    for col,(nome,padrao) in zip(cols,[("Categorias",CATEGORIAS),("Tipos",TIPOS),("Classes",CLASSES),("Formas",FORMAS)]):
+        with col:
+            ed = st.data_editor(pd.DataFrame({nome:padrao}), num_rows="dynamic", use_container_width=True, key="cad"+nome)
+            if st.button(f"Salvar {nome}", key="b"+nome):
+                with con() as c:
+                    c.execute("DELETE FROM cad WHERE lista=?",(nome,))
+                    c.executemany("INSERT INTO cad VALUES(?,?)",[(nome,x) for x in ed[nome].dropna()])
+                st.rerun()
