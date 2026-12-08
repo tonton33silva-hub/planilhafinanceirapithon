@@ -78,31 +78,55 @@ def brl(v): return f"R$ {v:,.2f}".replace(",","X").replace(".",",").replace("X",
 
 st.title("💠 SISTEMA FINANCEIRO")
 df = carregar()
- if up and st.button("📥 Importar aba Lançamentos"):
-        x = pd.read_excel(up, sheet_name="Lançamentos", header=3)
-        m = {"Data Lançamento":"data","Descrição":"descricao","Natureza":"natureza","Categoria":"categoria",
-             "Tipo de Despesa":"tipo","Classificação":"classe","Vencimento":"vencimento","Data Pagamento":"pagamento",
-             "Valor":"valor","Forma de Pagamento":"forma","Parcelas":"parcelas","Origem/Destino da Conta":"conta"}
+with st.sidebar:
+    st.header("Filtros")
+    MESES = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"]
+    anos = sorted(set(df["ano"].dropna().astype(int)) | {date.today().year}) if len(df) else [date.today().year]
+    ano = st.selectbox("Ano", ["Todos"] + anos, index=anos.index(date.today().year) + 1)
+    mes_nome = st.selectbox("Mês", ["Todos"] + MESES)
+    mes = "Todos" if mes_nome == "Todos" else MESES.index(mes_nome) + 1
+    cats = sorted({c.strip() for c in CATEGORIAS} | ({c.strip() for c in df["categoria"].dropna()} if len(df) else set()))
+    cat = st.selectbox("Categoria", ["Todos"] + cats)
+    st.divider()
+    up = st.file_uploader("Importar planilha (.xlsx)", type="xlsx")
 
+    if up and st.button("📥 Importar abas"):
+        x = pd.read_excel(up, sheet_name="Lançamentos", header=3)
+        cad = pd.read_excel(up, sheet_name="Cadastro", header=3)
+
+        m = {
+            "Data Lançamento": "data",
+            "Descrição": "descricao",
+            "Natureza": "natureza",
+            "Categoria": "categoria",
+            "Tipo de Despesa": "tipo",
+            "Classificação": "classe",
+            "Vencimento": "vencimento",
+            "Data Pagamento": "pagamento",
+            "Valor": "valor",
+            "Forma de Pagamento": "forma",
+            "Parcelas": "parcelas",
+            "Origem/Destino da Conta": "conta",
+        }
         x = x[list(m)].rename(columns=m).dropna(subset=["descricao"])
 
-        for col in ["data","vencimento","pagamento"]:
+        for col in ["data", "vencimento", "pagamento"]:
             x[col] = pd.to_datetime(x[col], errors="coerce").dt.strftime("%Y-%m-%d")
 
-        cad = pd.read_excel(up, sheet_name="Cadastro", header=3)
+        registros = []
+        for coluna in ["Categorias", "Tipos", "Classes", "Formas"]:
+            if coluna in cad.columns:
+                itens = cad[coluna].dropna()
+                registros.extend(
+                    (coluna, str(item).strip())
+                    for item in itens
+                    if str(item).strip()
+                )
 
         with con() as c:
             c.execute("DELETE FROM lanc")
             x.to_sql("lanc", c, if_exists="append", index=False)
-
             c.execute("DELETE FROM cad")
-            registros = []
-
-            for coluna in ["Categorias", "Tipos", "Classes", "Formas"]:
-                if coluna in cad.columns:
-                    itens = cad[col].dropna()
-                    registros.extend((coluna, str(item).strip()) for item in itens if str(item).strip())
-
             c.executemany(
                 "INSERT INTO cad(lista, item) VALUES (?, ?)",
                 registros
