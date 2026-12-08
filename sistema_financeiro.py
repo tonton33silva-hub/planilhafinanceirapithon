@@ -1,7 +1,7 @@
-@@ -1,1007 +1,102 @@
 """Sistema Financeiro Pessoal - Streamlit + SQLite.
 Executar:  pip install streamlit pandas plotly openpyxl
            streamlit run sistema_financeiro.py
+"""
 
 import sqlite3
 from datetime import date
