@@ -2,9 +2,7 @@
 """Sistema Financeiro Pessoal - Streamlit + SQLite.
 Executar:  pip install streamlit pandas plotly openpyxl
            streamlit run sistema_financeiro.py
-"""Sistema Financeiro (Python) - grava direto na planilha do OneDrive via Microsoft Graph.
-Execute:  pip install -r requirements.txt  &&  uvicorn app:app --host 0.0.0.0 --port 8000
-"""
+
 import sqlite3
 from datetime import date
 import pandas as pd
