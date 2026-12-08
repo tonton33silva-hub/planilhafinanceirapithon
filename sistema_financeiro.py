@@ -91,8 +91,21 @@ with st.sidebar:
     up = st.file_uploader("Importar planilha (.xlsx)", type="xlsx")
 
     if up and st.button("📥 Importar abas"):
-        x = pd.read_excel(up, sheet_name="Lançamentos", header=3)
-        cad = pd.read_excel(up, sheet_name="Cadastro", header=3)
+      arquivo = pd.ExcelFile(up)
+        x = pd.read_excel(arquivo, sheet_name="Lançamentos", header=3)
+
+        aba_cad = next(
+            (nome for nome in arquivo.sheet_names if "cadastro" in nome.strip().casefold()),
+            None
+        )
+
+        if aba_cad is None:
+            st.error(
+                "Não encontrei uma aba de cadastro na planilha. "
+                f"Abas disponíveis: {', '.join(arquivo.sheet_names)}"
+            )
+            st.stop()
+)
 
         m = {
             "Data Lançamento": "data",
